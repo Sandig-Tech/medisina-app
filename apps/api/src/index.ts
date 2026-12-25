@@ -23,8 +23,6 @@ import { supabase } from './lib/supabase';
  */
 const app = new Hono().basePath('/api');
 
-//app.use('*', cors({ origin: (o) => o ?? '', credentials: true }));
-
 app.use('*', requestLog);
 
 const allowed = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -32,8 +30,6 @@ app.use('*', cors({
   origin: (o) => (allowed.includes(o) ? o : ''),
   allowHeaders: ['Authorization', 'Content-Type'],
 }))
-
-console.log(allowed)
 
 app.use('*', auditLog);
 
@@ -71,7 +67,9 @@ log.info('Medisina API Listening', {
 })
 
 if (LOG_LEVEL === 'debug') {
-  log.warn('`LOG_LEVEL=debug` includes personal data, DO NOT USE THIS IN PROD OR KYS!!!!');
+  log.warn('LOG_LEVEL=debug includes personal data, DO NOT USE THIS IN PROD OR KYS!!!!');
 }
+
+log.debug("ALLOWED_ORIGINS", { allowed });
 
 export default app;
