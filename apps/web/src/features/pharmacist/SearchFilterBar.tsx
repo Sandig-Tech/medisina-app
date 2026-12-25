@@ -71,16 +71,16 @@ export function SearchFilterBar<T extends string>({
           placeholder={placeholder}
           aria-label={ariaLabel}
           className={`w-full min-h-[44px] pl-9 ${
-            query ? 'pr-20' : 'pr-12'
+            query ? 'pr-24' : 'pr-12'
           } rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface`}
         />
-        <div className="absolute right-1 flex items-center gap-0.5">
+        <div className="absolute right-0 flex items-center gap-0.5">
           {query && (
             <button
               type="button"
               onClick={() => onQueryChange('')}
               aria-label="Clear search"
-              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT text-on-surface-variant hover:text-on-surface"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-DEFAULT text-on-surface-variant hover:text-on-surface"
             >
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 close
@@ -92,7 +92,7 @@ export function SearchFilterBar<T extends string>({
             aria-expanded={isFilterOpen}
             aria-label="Toggle sort and status filters"
             onClick={() => setIsFilterOpen((prev) => !prev)}
-            className={`relative min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT transition-colors ${
+            className={`relative min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-DEFAULT transition-colors ${
               isFilterOpen || hasActiveFilter
                 ? 'bg-primary text-on-primary'
                 : 'text-on-surface-variant hover:bg-surface-container'
@@ -115,7 +115,7 @@ export function SearchFilterBar<T extends string>({
         <div
           role="region"
           aria-label="Sort and status filters"
-          className="absolute right-0 top-[calc(100%+6px)] z-20 w-72 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-lg flex flex-col gap-gutter-sm"
+          className="absolute right-0 top-[calc(100%+6px)] z-20 w-72 max-w-[calc(100vw-2rem)] bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-lg flex flex-col gap-gutter-sm"
         >
           <div className="flex flex-col gap-gutter-xs">
             <span className="font-label text-label-sm text-on-surface-variant">Sort Order</span>
@@ -125,7 +125,7 @@ export function SearchFilterBar<T extends string>({
                   key={order}
                   type="button"
                   onClick={() => onSortChange(order)}
-                  className={`min-h-[36px] px-gutter-sm rounded-DEFAULT font-label text-label-sm capitalize transition-colors ${
+                  className={`min-h-[44px] px-gutter-sm rounded-DEFAULT font-label text-label-sm capitalize transition-colors ${
                     sortOrder === order
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
@@ -145,7 +145,7 @@ export function SearchFilterBar<T extends string>({
                   key={opt.value}
                   type="button"
                   onClick={() => onStatusChange(opt.value)}
-                  className={`min-h-[36px] px-gutter-sm rounded-DEFAULT font-label text-label-sm transition-colors ${
+                  className={`min-h-[44px] px-gutter-sm rounded-DEFAULT font-label text-label-sm transition-colors ${
                     statusFilter === opt.value
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container text-on-surface hover:bg-surface-container-high'

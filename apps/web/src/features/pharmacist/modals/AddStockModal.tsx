@@ -203,7 +203,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap hover:bg-primary-container transition-colors"
+              className="flex-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap hover:bg-primary/90 transition-colors"
             >
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 photo_camera
@@ -438,7 +438,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
           <button
             type="submit"
             disabled={uploading || publishing}
-            className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change disabled:opacity-60"
+            className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change disabled:opacity-60"
           >
             {uploading ? 'Uploading photo…' : publishing ? 'Publishing…' : 'Publish to Live Stock'}
           </button>

@@ -225,7 +225,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onViewPrescription(order.id)}
-                      className="min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container"
+                      className="min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90"
                     >
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         prescriptions
@@ -322,7 +322,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                           onRespondToPing(ping.id, 'confirmed');
                           onNotify('Stock confirmed in <5m!');
                         }}
-                        className="min-h-[48px] px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-60 hover:bg-primary-container transition-colors whitespace-nowrap"
+                        className="min-h-[48px] px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-60 hover:bg-primary/90 transition-colors whitespace-nowrap"
                       >
                         {ping.status === 'confirmed' ? 'Confirmed In Stock' : 'Confirm Stock'}
                       </button>

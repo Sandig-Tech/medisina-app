@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   threadKey,
   useMedisina,
@@ -9,7 +9,9 @@ import {
 import { HomePanel } from './HomePanel';
 import { ProfilePanel } from './ProfilePanel';
 import { BottomNavigation } from '../shared/BottomNavigation';
+import { ChatThreadList, type ThreadSummary } from '../shared/ChatThreadList';
 import { uploadImage } from '../../lib/api';
+import { formatOrderNumber } from '../../lib/format';
 
 type CustomerTab = 'home' | 'medicines' | 'reminders' | 'chats' | 'profile';
 type ChatChannel = 'pharma' | 'driver';
@@ -31,6 +33,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     reminders,
     customerProfile,
     threads,
+    threadClosed,
     pingBotica,
     createPreorder,
     markReminderTaken,
@@ -45,16 +48,14 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const [profileSection, setProfileSection] = useState<ProfileSection>('details');
   const [chatChannel, setChatChannel] = useState<ChatChannel>('pharma');
   const [selectedOrderId, setSelectedOrderId] = useState('');
-  /** Open ping conversation selected in the pharmacist chat pane (null = order chat). */
-  const [pingTargetId, setPingTargetId] = useState<string | null>(null);
+  const [initialChatKey, setInitialChatKey] = useState<string | null>(null);
   const [modalItem, setModalItem] = useState<StockItem | null>(null);
   const [preorderQty, setPreorderQty] = useState<number>(30);
   const [resetaFilename, setResetaFilename] = useState<string>('No prescription photo selected');
   /** Storage path returned by POST /uploads once the reseta photo is captured. */
   const [resetaUploadPath, setResetaUploadPath] = useState<string | null>(null);
-  const [pharmaInput, setPharmaInput] = useState('');
-  const [driverInput, setDriverInput] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimeoutRef = useRef<number | null>(null);
   const [reminderMedName, setReminderMedName] = useState('');
   const [reminderSchedule, setReminderSchedule] = useState('');
   const [checkoutDetails, setCheckoutDetails] = useState<CheckoutDetails>({
@@ -65,9 +66,32 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     paymentNote: 'Cash on delivery',
   });
 
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current !== null) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!modalItem) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setModalItem(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalItem]);
+
   const showToast = (msg: string) => {
+    if (toastTimeoutRef.current !== null) {
+      window.clearTimeout(toastTimeoutRef.current);
+    }
     setToastMsg(msg);
-    window.setTimeout(() => {
+    toastTimeoutRef.current = window.setTimeout(() => {
+      toastTimeoutRef.current = null;
       setToastMsg((prev) => (prev === msg ? null : prev));
     }, 2600);
   };
@@ -77,34 +101,66 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     [resetaOrders, selectedOrderId]
   );
 
-  // Two chat threads per order, plus one ad-hoc thread per stock ping — the
-  // customer can talk to a botica before any order exists.
-  const effectivePingId = useMemo(
-    () => pingTargetId ?? (activeOrder ? null : (pings[0]?.id ?? null)),
-    [pingTargetId, activeOrder, pings]
-  );
-  const pharmaTarget = useMemo<ThreadTarget | null>(() => {
-    if (effectivePingId) return { kind: 'ping', pingId: effectivePingId };
-    return activeOrder
-      ? { kind: 'order', orderId: activeOrder.id, channel: 'pharmacist_to_customer' }
-      : null;
-  }, [effectivePingId, activeOrder]);
-  const driverTarget = useMemo<ThreadTarget | null>(
+  const pharmacistThreadItems = useMemo<ThreadSummary[]>(() => {
+    const orderThreads: ThreadSummary[] = resetaOrders.map((order) => {
+      const target: ThreadTarget = {
+        kind: 'order',
+        orderId: order.id,
+        channel: 'pharmacist_to_customer',
+      };
+      const key = threadKey(target);
+      const closedAt = threadClosed[key] ?? order.pharmacistChatClosedAt ?? null;
+      return {
+        key,
+        target,
+        title: order.shortMed || order.medSummary,
+        subtitle: `${formatOrderNumber(order.orderNumber)} · ${order.boticaName}`,
+        lastActivityMs: order.createdAt,
+        closed: Boolean(closedAt),
+        closedByLabel: 'pharmacist',
+      };
+    });
+    const pingThreads: ThreadSummary[] = pings.map((ping) => {
+      const target: ThreadTarget = { kind: 'ping', pingId: ping.id };
+      const key = threadKey(target);
+      const closedAt = threadClosed[key] ?? ping.chatClosedAt ?? null;
+      return {
+        key,
+        target,
+        title: `Stock Ping · ${ping.medLabel}`,
+        subtitle: `${ping.timeAgo} · Live stock request`,
+        lastActivityMs: ping.createdAt,
+        closed: Boolean(closedAt),
+        closedByLabel: 'pharmacist',
+      };
+    });
+    return [...orderThreads, ...pingThreads];
+  }, [resetaOrders, pings, threadClosed]);
+
+  const driverThreadItems = useMemo<ThreadSummary[]>(
     () =>
-      activeOrder ? { kind: 'order', orderId: activeOrder.id, channel: 'driver_to_customer' } : null,
-    [activeOrder]
+      resetaOrders
+        .filter((order) => order.driverAssigned || order.deliveryStep === 4)
+        .map((order) => {
+          const target: ThreadTarget = {
+            kind: 'order',
+            orderId: order.id,
+            channel: 'driver_to_customer',
+          };
+          const key = threadKey(target);
+          const closedAt = threadClosed[key] ?? order.driverChatClosedAt ?? null;
+          return {
+            key,
+            target,
+            title: order.shortMed || order.medSummary,
+            subtitle: `${formatOrderNumber(order.orderNumber)} · ${order.deliveryStep === 4 ? 'Delivered' : 'Rider assigned'}`,
+            lastActivityMs: order.createdAt,
+            closed: Boolean(closedAt),
+            closedByLabel: 'rider',
+          };
+        }),
+    [resetaOrders, threadClosed]
   );
-
-  const pharmaMessages = pharmaTarget ? (threads[threadKey(pharmaTarget)] ?? []) : [];
-  const driverMessages = driverTarget ? (threads[threadKey(driverTarget)] ?? []) : [];
-
-  // Fetch a thread's messages the first time it is shown (and on refresh the
-  // thread may be stale, so this runs whenever the target changes).
-  useEffect(() => {
-    if (activeTab !== 'chats') return;
-    if (chatChannel === 'pharma' && pharmaTarget) void loadThread(pharmaTarget);
-    if (chatChannel === 'driver' && driverTarget) void loadThread(driverTarget);
-  }, [activeTab, chatChannel, pharmaTarget, driverTarget, loadThread]);
 
   const activeOrderStatusText = useMemo(() => {
     if (!activeOrder) return 'No active order';
@@ -121,24 +177,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
         return 'Delivered · Completed';
     }
   }, [activeOrder]);
-
-  const driverChatStatus = activeOrder
-    ? activeOrder.deliveryStep === 4
-      ? 'Delivered'
-      : activeOrder.deliveryStep === 3
-        ? 'In Transit'
-        : activeOrder.deliveryStep === 2
-          ? 'Picked Up'
-          : activeOrder.driverAssigned
-            ? 'Rider Assigned'
-            : 'Waiting for Rider'
-    : 'No Delivery';
-
-  useEffect(() => {
-    if (activeOrder && !activeOrder.driverAssigned && chatChannel === 'driver') {
-      setChatChannel('pharma');
-    }
-  }, [activeOrder, chatChannel]);
 
   const formatPrice = (base: number) => {
     const finalPrice = seniorDiscount ? base * 0.8 : base;
@@ -182,32 +220,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     const pingId = await pingBotica(item.id);
     if (!pingId) return; // API rejected it — state.error carries the reason
     // Land the customer straight into the new conversation with the botica.
-    setPingTargetId(pingId);
     setChatChannel('pharma');
+    setInitialChatKey(threadKey({ kind: 'ping', pingId }));
     setActiveTab('chats');
     showToast(`Ping sent to ${item.boticaName.split('—')[0].trim()}. Replies arrive here.`);
-  };
-
-  const handleSendPharma = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pharmaTarget) {
-      showToast('Ping a botica or place a pre-order to start a conversation.');
-      return;
-    }
-    if (!pharmaInput.trim()) return;
-    void sendThreadMessage(pharmaTarget, pharmaInput);
-    setPharmaInput('');
-  };
-
-  const handleSendDriver = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!driverTarget) {
-      showToast('The rider chat opens once a delivery is active.');
-      return;
-    }
-    if (!driverInput.trim()) return;
-    void sendThreadMessage(driverTarget, driverInput);
-    setDriverInput('');
   };
 
   return (
@@ -267,57 +283,65 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
         {activeOrder && (
           <section
             aria-label="Active order status"
-            className="bg-primary-container text-on-primary-container rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm"
+            className="bg-primary-container text-on-primary-container rounded-md p-gutter-md flex flex-col gap-gutter-sm"
           >
-            <div className="flex flex-col gap-gutter-xs min-w-0">
-              <div className="flex items-center gap-gutter-sm flex-wrap">
-                <span className="font-mono text-mono-sm text-primary bg-surface-container-lowest px-gutter-xs py-gutter-xs rounded-sm tabular-nums">
-                  {activeOrder.orderNumber}
-                </span>
-                <span className="font-label text-label-sm text-on-primary">
-                  {activeOrderStatusText}
-                </span>
-              </div>
-              <p className="font-body text-body-md text-on-primary-container truncate">{activeOrder.shortMed}</p>
-              {activeOrder.deliveryStep === 3 && activeOrder.pickupPin && (
-                <div className="mt-gutter-xs inline-flex items-center gap-gutter-sm rounded-md border border-primary/30 bg-surface-container-lowest px-gutter-md py-gutter-xs text-on-surface">
-                  <span className="font-label text-label-sm text-on-surface-variant">Give this PIN to your rider</span>
-                  <strong className="font-mono text-headline-sm tracking-widest text-primary tabular-nums">{activeOrder.pickupPin}</strong>
+            <div className="flex items-start justify-between gap-gutter-sm">
+              <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
+                <div className="flex items-center gap-gutter-sm flex-wrap">
+                  <span className="font-mono text-mono-sm text-primary bg-surface-container-lowest px-gutter-xs py-gutter-xs rounded-sm tabular-nums whitespace-nowrap">
+                    {formatOrderNumber(activeOrder.orderNumber)}
+                  </span>
+                  <span className="font-label text-label-sm text-on-primary-container">
+                    {activeOrderStatusText}
+                  </span>
                 </div>
-              )}
+                <p className="font-body text-body-md text-on-primary-container truncate">{activeOrder.shortMed}</p>
+                {activeOrder.deliveryStep === 3 && activeOrder.pickupPin && (
+                  <div className="mt-gutter-xs inline-flex flex-wrap items-center gap-gutter-sm rounded-md border border-primary/30 bg-surface-container-lowest px-gutter-md py-gutter-xs text-on-surface">
+                    <span className="font-label text-label-sm text-on-surface-variant">Give this PIN to your rider</span>
+                    <strong className="font-mono text-headline-sm tracking-widest text-primary tabular-nums">{activeOrder.pickupPin}</strong>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetChannel: ChatChannel = activeOrder.driverAssigned ? 'driver' : 'pharma';
+                  setActiveTab('chats');
+                  setChatChannel(targetChannel);
+                  setInitialChatKey(
+                    threadKey({
+                      kind: 'order',
+                      orderId: activeOrder.id,
+                      channel: targetChannel === 'driver' ? 'driver_to_customer' : 'pharmacist_to_customer',
+                    })
+                  );
+                }}
+                aria-label="Message driver or pharmacist"
+                className="inline-flex size-10 items-center justify-center rounded-md bg-primary text-on-primary shrink-0 hover:bg-primary/90 transition-colors duration-state-change ease-state-change"
+              >
+                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                  chat
+                </span>
+              </button>
             </div>
             {resetaOrders.length > 1 && (
-              <label className="flex shrink-0 flex-col gap-gutter-xs rounded-md border border-primary/35 bg-surface-container-lowest px-gutter-sm py-gutter-xs">
+              <label className="flex w-full flex-col gap-gutter-xs rounded-md border border-primary/35 bg-surface-container-lowest px-gutter-sm py-gutter-xs">
                 <span className="font-label text-label-sm text-on-surface-variant">Selected order · {resetaOrders.length} total</span>
                 <select
                   value={activeOrder.id}
                   onChange={(event) => {
                     setSelectedOrderId(event.target.value);
-                    setPingTargetId(null);
                   }}
                   aria-label={`Select delivery order, ${resetaOrders.length} total`}
-                  className="max-w-[180px] min-h-[40px] rounded-sm bg-surface-container-low px-gutter-sm font-label text-label-sm text-on-surface"
+                  className="w-full min-h-[44px] rounded-sm bg-surface-container-low px-gutter-sm font-label text-label-sm text-on-surface"
                 >
                   {resetaOrders.map((order) => (
-                    <option key={order.id} value={order.id}>{order.orderNumber} · {order.patientName}</option>
+                    <option key={order.id} value={order.id}>{formatOrderNumber(order.orderNumber)} · {order.patientName}</option>
                   ))}
                 </select>
               </label>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('chats');
-                setPingTargetId(null);
-                setChatChannel(activeOrder.driverAssigned ? 'driver' : 'pharma');
-              }}
-              aria-label="Message driver or pharmacist"
-              className="inline-flex size-10 items-center justify-center rounded-md bg-primary text-on-primary shrink-0 hover:bg-primary/90 transition-colors duration-state-change ease-state-change"
-            >
-              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                chat
-              </span>
-            </button>
           </section>
         )}
 
@@ -492,9 +516,9 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                             <button
                               type="button"
                               onClick={() => handleOpenModal(item)}
-                              className="flex-1 inline-flex items-center justify-center min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change whitespace-nowrap"
+                              className="flex-1 inline-flex items-center justify-center min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change whitespace-nowrap"
                             >
-                              Pre-Order with Reseta
+                              {item.rxRequired ? 'Pre-Order with Reseta' : 'Pre-Order'}
                             </button>
                           ) : (
                             <button
@@ -620,204 +644,75 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
           {/* TAB 3: ROLE-SEPARATED CHATS */}
           {activeTab === 'chats' && (
             <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
-              <div className="grid grid-cols-2 gap-gutter-xs p-gutter-xs bg-surface-container rounded-md border border-outline-variant">
+              <div
+                role="tablist"
+                aria-label="Chat channels"
+                className="grid grid-cols-2 gap-gutter-xs p-gutter-xs bg-surface-container rounded-md border border-outline-variant"
+              >
                 <button
                   type="button"
-                  onClick={() => setChatChannel('pharma')}
-                  className={`min-h-[40px] rounded-DEFAULT font-label text-label-sm whitespace-nowrap transition-colors ${
+                  role="tab"
+                  aria-selected={chatChannel === 'pharma'}
+                  onClick={() => {
+                    setChatChannel('pharma');
+                    setInitialChatKey(null);
+                  }}
+                  className={`min-h-[44px] min-w-0 px-gutter-sm rounded-DEFAULT flex flex-col items-center justify-center font-label text-label-sm transition-colors ${
                     chatChannel === 'pharma'
                       ? 'bg-primary text-on-primary'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  {activeOrder ? `Pharmacist · ${activeOrder.orderNumber}` : 'Pharmacist Chat'}
+                  <span className="truncate max-w-full">Pharmacist</span>
+                  <span className="font-mono text-[11px] opacity-85 truncate max-w-full tabular-nums">
+                    {pharmacistThreadItems.length} {pharmacistThreadItems.length === 1 ? 'thread' : 'threads'}
+                  </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setChatChannel('driver')}
-                  className={`min-h-[40px] rounded-DEFAULT font-label text-label-sm whitespace-nowrap transition-colors ${
+                  role="tab"
+                  aria-selected={chatChannel === 'driver'}
+                  onClick={() => {
+                    setChatChannel('driver');
+                    setInitialChatKey(null);
+                  }}
+                  className={`min-h-[44px] min-w-0 px-gutter-sm rounded-DEFAULT flex flex-col items-center justify-center font-label text-label-sm transition-colors ${
                     chatChannel === 'driver'
                       ? 'bg-primary text-on-primary'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  {activeOrder ? `Driver · ${activeOrder.orderNumber}` : 'Driver Chat'}
+                  <span className="truncate max-w-full">Driver</span>
+                  <span className="font-mono text-[11px] opacity-85 truncate max-w-full tabular-nums">
+                    {driverThreadItems.length} {driverThreadItems.length === 1 ? 'thread' : 'threads'}
+                  </span>
                 </button>
               </div>
 
               {chatChannel === 'pharma' ? (
-                <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
-                  {/* One conversation per ping, plus the order's pharmacy thread. */}
-                  {pings.length > 0 && (
-                    <div className="flex gap-gutter-xs overflow-x-auto pb-gutter-xs" aria-label="Pharmacy conversations">
-                      {activeOrder && (
-                        <button
-                          type="button"
-                          onClick={() => setPingTargetId(null)}
-                          className={`min-h-[34px] px-gutter-sm rounded-DEFAULT font-label text-label-sm whitespace-nowrap shrink-0 border ${
-                            effectivePingId === null
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
-                          }`}
-                        >
-                          Order chat
-                        </button>
-                      )}
-                      {pings.map((ping) => (
-                        <button
-                          key={ping.id}
-                          type="button"
-                          onClick={() => setPingTargetId(ping.id)}
-                          className={`min-h-[34px] px-gutter-sm rounded-DEFAULT font-label text-label-sm whitespace-nowrap shrink-0 border ${
-                            effectivePingId === ping.id
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
-                          }`}
-                        >
-                          {ping.medLabel}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
-                    <div className="min-w-0">
-                      <h3 className="font-headline text-title-md text-on-surface truncate">
-                        {pharmaTarget?.kind === 'ping' ? 'Stock Ping Chat' : 'Pharmacy Chat'}
-                      </h3>
-                      <p className="font-body text-label-sm text-on-surface-variant truncate">
-                        {pharmaTarget?.kind === 'ping'
-                          ? 'Live stock request · replies within 5 minutes'
-                          : activeOrder
-                            ? `Order ${activeOrder.orderNumber} · ${activeOrder.patientName} · ${activeOrder.boticaName}`
-                            : 'Reseta pre-screening'}
-                      </p>
-                    </div>
-                    <span className="font-label text-label-sm text-secondary bg-success-container text-on-success-container px-gutter-sm py-gutter-xs rounded-DEFAULT whitespace-nowrap">
-                      Online
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
-                    {pharmaMessages.length === 0 && (
-                      <p className="font-body text-label-sm text-on-surface-variant">
-                        {pharmaTarget
-                          ? 'No messages yet. Say hello — the botica replies here.'
-                          : 'No conversation yet. Ping a botica or place a pre-order to start one.'}
-                      </p>
-                    )}
-                    {pharmaMessages.map((msg) => {
-                      const isSelf = msg.isSelf;
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`rounded-md p-gutter-sm max-w-[85%] ${
-                            isSelf
-                              ? 'bg-primary text-on-primary self-end'
-                              : 'bg-surface-container-low text-on-surface self-start'
-                          }`}
-                        >
-                          <p className="font-body text-body-md">{msg.text}</p>
-                          <span
-                            className={`font-mono text-mono-sm ${
-                              isSelf ? 'text-on-primary-container' : 'text-on-surface-variant'
-                            }`}
-                          >
-                            {msg.timestamp}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <form
-                    onSubmit={handleSendPharma}
-                    className="flex items-center gap-gutter-sm pt-gutter-sm border-t border-outline-variant"
-                  >
-                    <input
-                      type="text"
-                      value={pharmaInput}
-                      onChange={(e) => setPharmaInput(e.target.value)}
-                      placeholder="Message the pharmacist..."
-                      className="flex-1 min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap shrink-0"
-                    >
-                      Send
-                    </button>
-                  </form>
-                </div>
+                <ChatThreadList
+                  key="customer-pharma-threads"
+                  items={pharmacistThreadItems}
+                  threads={threads}
+                  placeholder="Message the pharmacist..."
+                  emptyText="No pharmacist chats yet. Ping a botica or place a pre-order to start one."
+                  canClose={false}
+                  initialExpandedKey={initialChatKey}
+                  onExpand={(target) => void loadThread(target)}
+                  onSend={(target, text) => void sendThreadMessage(target, text)}
+                />
               ) : (
-                <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
-                  <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm gap-gutter-sm">
-                    <div className="min-w-0">
-                      <h3 className="font-headline text-title-md text-on-surface truncate">
-                        Rider Chat
-                      </h3>
-                      <p className="font-body text-label-sm text-on-surface-variant truncate">
-                        {activeOrder
-                          ? `Order ${activeOrder.orderNumber} · ${activeOrder.patientName}`
-                          : 'No active delivery'}
-                      </p>
-                    </div>
-                    <span className="font-mono text-mono-sm bg-success-container text-on-success-container px-gutter-sm py-gutter-xs rounded-DEFAULT whitespace-nowrap shrink-0">
-                      {driverChatStatus}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
-                    {driverMessages.length === 0 && (
-                      <p className="font-body text-label-sm text-on-surface-variant">
-                        {driverTarget
-                          ? 'No messages yet.'
-                          : 'The rider chat opens once a delivery is active.'}
-                      </p>
-                    )}
-                    {driverMessages.map((msg) => {
-                      const isSelf = msg.isSelf;
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`rounded-md p-gutter-sm max-w-[85%] ${
-                            isSelf
-                              ? 'bg-primary text-on-primary self-end'
-                              : 'bg-surface-container-low text-on-surface self-start'
-                          }`}
-                        >
-                          <p className="font-body text-body-md">{msg.text}</p>
-                          <span
-                            className={`font-mono text-mono-sm ${
-                              isSelf ? 'text-on-primary-container' : 'text-on-surface-variant'
-                            }`}
-                          >
-                            {msg.timestamp}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <form
-                    onSubmit={handleSendDriver}
-                    className="flex items-center gap-gutter-sm pt-gutter-sm border-t border-outline-variant"
-                  >
-                    <input
-                      type="text"
-                      value={driverInput}
-                      onChange={(e) => setDriverInput(e.target.value)}
-                      placeholder="Message rider..."
-                      className="flex-1 min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap shrink-0"
-                    >
-                      Send
-                    </button>
-                  </form>
-                </div>
+                <ChatThreadList
+                  key="customer-driver-threads"
+                  items={driverThreadItems}
+                  threads={threads}
+                  placeholder="Message your rider..."
+                  emptyText="Rider chats appear once a delivery is assigned."
+                  canClose={false}
+                  initialExpandedKey={initialChatKey}
+                  onExpand={(target) => void loadThread(target)}
+                  onSend={(target, text) => void sendThreadMessage(target, text)}
+                />
               )}
             </div>
           )}
@@ -846,6 +741,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
           { id: 'profile', label: 'Profile', icon: 'person' },
         ]}
         onSelect={(tab) => {
+          setInitialChatKey(null);
           if (tab === 'profile') setProfileSection('details');
           setActiveTab(tab);
         }}
@@ -857,9 +753,13 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-med-title"
+          onClick={() => setModalItem(null)}
           className="fixed inset-0 z-40 bg-on-surface/50 flex items-end sm:items-center justify-center p-gutter-md"
         >
-          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl">
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[92vh] w-full max-w-md overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl"
+          >
             <div className="flex items-start justify-between gap-gutter-sm">
               <div>
                 <h3 id="modal-med-title" className="font-headline text-headline-md text-on-surface">
@@ -879,15 +779,31 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               </button>
             </div>
 
-            <label className="bg-surface-container-low border border-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm cursor-pointer hover:bg-surface-container transition-colors">
-              <div className="flex items-center gap-gutter-sm min-w-0">
+            <label className="bg-surface-container-low border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm cursor-pointer hover:bg-surface-container transition-colors">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
+                <div className="flex items-center gap-gutter-xs min-w-0">
+                  <span
+                    className="material-symbols-outlined text-title-md text-primary shrink-0"
+                    aria-hidden="true"
+                  >
+                    receipt_long
+                  </span>
+                  <span className="font-label text-label-sm text-on-surface">
+                    Prescription photo (reseta)
+                  </span>
+                </div>
                 <span
-                  className="material-symbols-outlined text-headline-md text-primary shrink-0"
-                  aria-hidden="true"
+                  className={`inline-flex items-center px-gutter-xs py-gutter-xs rounded-sm font-label text-label-sm whitespace-nowrap shrink-0 ${
+                    modalItem.rxRequired
+                      ? 'bg-warning-container text-on-warning-container'
+                      : 'bg-surface-container-high text-on-surface-variant'
+                  }`}
                 >
-                  receipt_long
+                  {modalItem.rxRequired ? 'Required for Rx' : 'Optional for OTC'}
                 </span>
-                <div className="min-w-0">
+              </div>
+              <div className="flex items-center justify-between gap-gutter-sm min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="font-label text-label-lg text-on-surface truncate">
                     {resetaFilename}
                   </p>
@@ -896,8 +812,8 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     Pharmacy staff must verify the original prescription and discount eligibility.
                   </p>
                 </div>
+                <span className="font-label text-label-sm text-secondary shrink-0">Private upload</span>
               </div>
-              <span className="font-label text-label-sm text-secondary shrink-0">Private upload</span>
               <input
                 type="file"
                 accept="image/*"
@@ -982,7 +898,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             <button
               type="button"
               onClick={handleConfirmPreorder}
-              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change"
+              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change"
             >
               Confirm Pre-Order
             </button>

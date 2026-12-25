@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiRequestError, api } from '../lib/api';
+import { ApiRequestError, api, clearSignedImageCache } from '../lib/api';
 import { isLive, supabase } from '../lib/supabase';
 
 export type Role = 'customer' | 'pharmacist' | 'driver' | 'admin';
@@ -76,11 +76,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (!supabase) return;
+    let timerId: number | null = null;
     // Emits INITIAL_SESSION on subscribe, so a reload restores the session without a separate getSession().
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (timerId !== null) window.clearTimeout(timerId);
       // Don't call supabase-js from inside this callback (known deadlock); defer a tick.
-      setTimeout(() => {
+      timerId = window.setTimeout(() => {
+        timerId = null;
         if (!session) {
+          clearSignedImageCache();
           loadedFor.current = null;
           setState({ status: 'signedOut' });
           return;
@@ -91,7 +95,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         void loadProfile(session.user.id);
       }, 0);
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      data.subscription.unsubscribe();
+    };
   }, [loadProfile]);
 
   const signIn = useCallback(async (email: string, password: string) => {
@@ -118,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = useCallback(async () => {
     await supabase?.auth.signOut();
+    clearSignedImageCache();
     loadedFor.current = null;
     setState({ status: 'signedOut' });
   }, []);

@@ -253,6 +253,18 @@ export const ListMessagesQuery = z
   });
 export type ListMessagesQuery = z.infer<typeof ListMessagesQuery>;
 
+/** POST /messages/close — close an order or ping chat thread. */
+export const CloseThreadRequest = z
+  .object({
+    order_id: z.string().uuid().optional(),
+    ping_id: z.string().uuid().optional(),
+    channel: ChatChannel,
+  })
+  .refine((v) => (v.order_id ? 1 : 0) + (v.ping_id ? 1 : 0) === 1, {
+    message: 'Exactly one of order_id or ping_id is required',
+  });
+export type CloseThreadRequest = z.infer<typeof CloseThreadRequest>;
+
 /**
  * PATCH /stock/:id — pharmacist adjusts shelf count / price / dosage.
  * Count changes are a delta (`stock_delta`): the server applies it to the

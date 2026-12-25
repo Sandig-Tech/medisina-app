@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatOrderNumber } from '../../lib/format';
 import type { DriverQueueTicket, ResetaOrder } from '../../store/medisinaStore';
 
 interface ActiveRunTabProps {
@@ -42,25 +43,28 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
 }) => (
   <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
     <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
-      <div className="flex items-center justify-between gap-gutter-sm">
-        <span className="font-mono text-mono-sm text-primary tabular-nums">
-          ORDER {activeOrder.orderNumber}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
+        <span
+          title={activeOrder.orderNumber}
+          className="font-mono text-mono-sm text-primary tabular-nums"
+        >
+          ORDER {formatOrderNumber(activeOrder.orderNumber)}
         </span>
         <span className="font-label text-label-sm text-secondary whitespace-nowrap">
           {stepLabel}
         </span>
       </div>
       {activeRuns.length > 1 && (
-        <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
+        <label className="flex min-w-0 flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
           Switch active run
           <select
             value={activeOrder.id}
             onChange={(event) => onSelectActiveRun(event.target.value)}
             aria-label="Select active delivery run"
-            className="min-h-[44px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface"
+            className="min-h-[44px] w-full min-w-0 rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface"
           >
             {activeRuns.map((run) => (
-              <option key={run.id} value={run.id}>{run.orderNumber} · {run.patientName}</option>
+              <option key={run.id} value={run.id}>{formatOrderNumber(run.orderNumber)} · {run.patientName}</option>
             ))}
           </select>
         </label>
@@ -185,7 +189,7 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
               type="button"
               disabled={isPinLocked}
               onClick={onConfirmDelivery}
-              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-65 transition-colors duration-state-change ease-state-change"
+              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 disabled:opacity-65 transition-colors duration-state-change ease-state-change"
             >
               Complete Delivery
             </button>
@@ -195,7 +199,7 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
             type="button"
             disabled={activeOrder.deliveryStep >= 4}
             onClick={onAdvanceStep}
-            className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-65 transition-colors duration-state-change ease-state-change"
+            className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 disabled:opacity-65 transition-colors duration-state-change ease-state-change"
           >
             {advanceButtonLabel}
           </button>

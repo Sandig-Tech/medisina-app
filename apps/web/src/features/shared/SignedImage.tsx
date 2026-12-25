@@ -13,26 +13,32 @@ export const SignedImage: React.FC<{
   path: string;
   alt: string;
   className?: string;
-  /** Rendered while the signed URL resolves and if it cannot (denied, offline). */
+  /** Rendered while the signed URL resolves (and on error when `errorFallback` is omitted). */
   fallback?: React.ReactNode;
-}> = ({ path, alt, className, fallback }) => {
+  /** Rendered when resolving the signed URL fails (denied, offline, missing). */
+  errorFallback?: React.ReactNode;
+}> = ({ path, alt, className, fallback, errorFallback }) => {
   const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setUrl(null);
-    signedImageUrl(path)
+    setFailed(false);
+    signedImageUrl(path, controller.signal)
       .then((signed) => {
-        if (!cancelled) setUrl(signed);
+        if (!controller.signal.aborted) setUrl(signed);
       })
       .catch(() => {
-        // Access denied or backend not configured — the caller shows its placeholder.
+        // Access denied or backend not configured — show error fallback instead of hanging.
+        if (!controller.signal.aborted) setFailed(true);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [path]);
 
+  if (failed) return <>{errorFallback ?? fallback ?? null}</>;
   if (!url) return <>{fallback ?? null}</>;
   return <img src={url} alt={alt} className={className} />;
 };

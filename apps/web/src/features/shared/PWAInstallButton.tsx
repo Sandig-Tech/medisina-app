@@ -14,7 +14,7 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={install}
-        className="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90 transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0"
       >
         <span className="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
         <span>Install PWA</span>

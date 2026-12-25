@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
-import { ChatChannel, ListMessagesQuery, SendMessageRequest } from '@medisina/shared';
+import { ChatChannel, CloseThreadRequest, ListMessagesQuery, SendMessageRequest } from '@medisina/shared';
 import { requireAuth } from '../middleware/auth';
 import { requireSupabase } from '../lib/supabase';
 import { dbError, fail, readBody } from '../lib/http';
@@ -15,8 +15,8 @@ import { canUseThread, canUsePingThread, type OrderRef } from '../lib/access';
  */
 
 type ThreadTarget =
-  | { kind: 'order'; order: OrderRef; orderId: string }
-  | { kind: 'ping'; pingId: string };
+  | { kind: 'order'; order: OrderRef; orderId: string; closedAt: string | null }
+  | { kind: 'ping'; pingId: string; closedAt: string | null };
 
 /** Loads the thread's owning row and checks the caller may use it. */
 async function loadThread(
@@ -30,13 +30,17 @@ async function loadThread(
   if (target.order_id) {
     const { data: order, error } = await sb
       .from('orders_reservations')
-      .select('user_id, pharmacy_id, driver_id')
+      .select('user_id, pharmacy_id, driver_id, pharmacist_chat_closed_at, driver_chat_closed_at')
       .eq('id', target.order_id)
       .maybeSingle();
     if (error) return { ok: false, res: dbError(c, error.message) };
     if (!order) return { ok: false, res: fail(c, 404, 'NOT_FOUND', 'Order not found') };
     if (!canUseThread(auth, order, channel)) return { ok: false, res: fail(c, 403, 'FORBIDDEN', 'Forbidden') };
-    return { ok: true, target: { kind: 'order', order, orderId: target.order_id } };
+    const closedAt =
+      channel === 'pharmacist_to_customer'
+        ? ((order.pharmacist_chat_closed_at as string | null) ?? null)
+        : ((order.driver_chat_closed_at as string | null) ?? null);
+    return { ok: true, target: { kind: 'order', order, orderId: target.order_id, closedAt } };
   }
 
   // Ping threads exist only on the pharmacist channel.
@@ -45,7 +49,7 @@ async function loadThread(
   }
   const { data: ping, error } = await sb
     .from('stock_pings')
-    .select('id, user_id, store_inventory(pharmacy_id)')
+    .select('id, user_id, chat_closed_at, store_inventory(pharmacy_id)')
     .eq('id', target.ping_id!)
     .maybeSingle();
   if (error) return { ok: false, res: dbError(c, error.message) };
@@ -55,7 +59,14 @@ async function loadThread(
   if (!canUsePingThread(auth, { user_id: ping.user_id as string | null, store_inventory: inventory ?? null })) {
     return { ok: false, res: fail(c, 403, 'FORBIDDEN', 'Forbidden') };
   }
-  return { ok: true, target: { kind: 'ping', pingId: ping.id as string } };
+  return {
+    ok: true,
+    target: {
+      kind: 'ping',
+      pingId: ping.id as string,
+      closedAt: (ping.chat_closed_at as string | null) ?? null,
+    },
+  };
 }
 
 export const messageRouter = new Hono()
@@ -92,6 +103,8 @@ export const messageRouter = new Hono()
     return c.json({
       messages: page,
       oldest_reached: (data?.length ?? 0) < 200,
+      closed: Boolean(loaded.target.closedAt),
+      closed_at: loaded.target.closedAt,
     });
   })
 
@@ -103,6 +116,9 @@ export const messageRouter = new Hono()
 
     const loaded = await loadThread(c, body.data, body.data.channel);
     if (!loaded.ok) return loaded.res;
+    if (loaded.target.closedAt) {
+      return fail(c, 409, 'THREAD_CLOSED', 'This conversation has been closed.');
+    }
 
     const sb = requireSupabase();
     const { data, error } = await sb
@@ -119,4 +135,46 @@ export const messageRouter = new Hono()
     if (error) return dbError(c, error.message);
     c.set('auditRecordId', data.id as string);
     return c.json({ message: data }, 201);
+  })
+
+  /** POST /messages/close — pharmacist closes pharmacist chats; driver closes rider chats. */
+  .post('/close', async (c) => {
+    const auth = c.get('auth');
+    const body = await readBody(c, CloseThreadRequest);
+    if (!body.ok) return body.res;
+
+    const { channel } = body.data;
+    const canClose =
+      auth.role === 'admin' ||
+      (channel === 'pharmacist_to_customer' && auth.role === 'pharmacist') ||
+      (channel === 'driver_to_customer' && auth.role === 'driver');
+    if (!canClose) {
+      return fail(c, 403, 'FORBIDDEN', 'Only the pharmacist or assigned rider can close this chat');
+    }
+
+    const loaded = await loadThread(c, body.data, channel);
+    if (!loaded.ok) return loaded.res;
+
+    const targetId = loaded.target.kind === 'order' ? loaded.target.orderId : loaded.target.pingId;
+    if (loaded.target.closedAt) {
+      c.set('auditRecordId', targetId);
+      return c.json({ closed: true, closed_at: loaded.target.closedAt });
+    }
+
+    const closedAt = new Date().toISOString();
+    const sb = requireSupabase();
+    if (loaded.target.kind === 'order') {
+      const patch =
+        channel === 'pharmacist_to_customer'
+          ? { pharmacist_chat_closed_at: closedAt }
+          : { driver_chat_closed_at: closedAt };
+      const { error } = await sb.from('orders_reservations').update(patch).eq('id', loaded.target.orderId);
+      if (error) return dbError(c, error.message);
+    } else {
+      const { error } = await sb.from('stock_pings').update({ chat_closed_at: closedAt }).eq('id', loaded.target.pingId);
+      if (error) return dbError(c, error.message);
+    }
+
+    c.set('auditRecordId', targetId);
+    return c.json({ closed: true, closed_at: closedAt });
   });

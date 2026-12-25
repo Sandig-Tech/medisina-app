@@ -53,6 +53,7 @@ export interface StockPing {
   timeAgo: string;
   createdAt: number;
   status: 'pending' | 'confirmed' | 'passed';
+  chatClosedAt?: string | null;
 }
 
 export interface ResetaOrder {
@@ -81,6 +82,8 @@ export interface ResetaOrder {
   deliveryStep: 1 | 2 | 3 | 4;
   /** Present for customer/pharmacist views; the API never sends it to riders. */
   pickupPin?: string;
+  pharmacistChatClosedAt?: string | null;
+  driverChatClosedAt?: string | null;
 }
 
 export interface DriverQueueTicket {
@@ -162,6 +165,8 @@ export interface MedisinaState {
   customerProfile: CustomerProfile;
   /** Loaded chat threads, keyed by threadKey() from mappers.ts. */
   threads: Record<string, ChatMessage[]>;
+  /** Closed timestamps per threadKey(), populated from API rows and GET /messages. */
+  threadClosed: Record<string, string | null>;
   /** Order selected as the active delivery (local view state). */
   activeOrderId: string;
 }
@@ -213,4 +218,6 @@ export interface MedisinaContextValue extends MedisinaState {
   /** Fetches a thread's messages into state.threads. */
   loadThread: (target: ThreadTarget) => Promise<void>;
   sendThreadMessage: (target: ThreadTarget, text: string) => Promise<void>;
+  /** Closes a pharmacist or rider chat thread (role-checked server-side). */
+  closeThread: (target: ThreadTarget) => Promise<boolean>;
 }

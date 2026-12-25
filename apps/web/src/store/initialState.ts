@@ -23,5 +23,6 @@ export const INITIAL_STATE: MedisinaState = {
     address: '',
   },
   threads: {},
+  threadClosed: {},
   activeOrderId: '',
 };

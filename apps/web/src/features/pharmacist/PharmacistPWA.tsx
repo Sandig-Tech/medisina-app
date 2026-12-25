@@ -31,6 +31,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
     pings,
     resetaOrders,
     threads,
+    threadClosed,
     publishStock,
     updateStockCount,
     respondToPing,
@@ -38,6 +39,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
     rejectResetaOrder,
     loadThread,
     sendThreadMessage,
+    closeThread,
   } = useMedisina();
   const auth = useAuth();
   const pharmacyId =
@@ -101,6 +103,17 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
       activeChatCustomer ? (threads[threadKey(activeChatCustomer.thread)] ?? []) : [],
     [activeChatCustomer, threads]
   );
+
+  const activeChatClosed = useMemo(() => {
+    if (!activeChatCustomer) return false;
+    const thread = activeChatCustomer.thread;
+    const fromMap = threadClosed[threadKey(thread)];
+    if (fromMap !== undefined) return Boolean(fromMap);
+    if (thread.kind === 'order') {
+      return Boolean(resetaOrders.find((o) => o.id === thread.orderId)?.pharmacistChatClosedAt);
+    }
+    return Boolean(pings.find((p) => p.id === thread.pingId)?.chatClosedAt);
+  }, [activeChatCustomer, threadClosed, resetaOrders, pings]);
 
   // Fetch the conversation when a chat opens (order channel or ping thread).
   useEffect(() => {
@@ -250,6 +263,8 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
         <CustomerChatModal
           customer={activeChatCustomer}
           messages={activeChatMessages}
+          closed={activeChatClosed}
+          onCloseThread={() => closeThread(activeChatCustomer.thread)}
           onSendMessage={(_customerId, text) => {
             if (activeChatCustomer) void sendThreadMessage(activeChatCustomer.thread, text);
           }}

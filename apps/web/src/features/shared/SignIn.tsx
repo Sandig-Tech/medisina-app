@@ -175,7 +175,7 @@ export const SignIn: React.FC<LoginProps> = (props) => {
             <button
               type="button"
               onClick={() => switchView(registering ? 'signin' : 'register')}
-              className="font-label text-primary underline underline-offset-2"
+              className="min-h-[44px] px-gutter-md inline-flex items-center justify-center font-label text-primary underline underline-offset-2"
             >
               {registering ? 'Sign in' : 'Create an account'}
             </button>

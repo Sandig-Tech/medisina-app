@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth, type Profile } from '../auth/AuthProvider';
 import { ApiRequestError, api } from '../lib/api';
@@ -74,6 +74,8 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const searchRequestRef = useRef<AbortController | null>(null);
   const searchTimerRef = useRef<number | null>(null);
   const previousSearchRef = useRef<{ profileId: string; query: string } | null>(null);
+  const refreshSeqRef = useRef(0);
+  const threadSeqRef = useRef<Record<string, number>>({});
 
   const [state, setState] = useState<MedisinaState>(() => ({ ...INITIAL_STATE, loading: isLive }));
   stateRef.current = state;
@@ -82,6 +84,8 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const refresh = useCallback(async () => {
     const viewer = viewerRef.current;
     if (!viewer) return;
+    const seq = ++refreshSeqRef.current;
+    const viewerId = viewer.id;
     searchRequestRef.current?.abort();
     if (searchTimerRef.current !== null) window.clearTimeout(searchTimerRef.current);
     setState((prev) => ({ ...prev, loading: true }));
@@ -98,6 +102,8 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         role === 'customer' ? api<{ reminders: ReminderRow[] }>('/reminders') : Promise.resolve(null),
       ]);
 
+      if (refreshSeqRef.current !== seq || viewerRef.current?.id !== viewerId) return;
+
       const stockItems = stockRes?.items.map(mappers.mapStockItem) ?? [];
       const pings = pingsRes?.pings.map(mappers.mapPing) ?? [];
       const orders = ordersRes.orders;
@@ -107,6 +113,18 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const pending = new Set(pings.filter((p) => p.status === 'pending').map((p) => p.stockItemId));
       for (const item of stockItems) {
         if (pending.has(item.id)) item.pingSent = true;
+      }
+
+      const mappedOrders = orders.map((o) => mappers.mapOrder(o, { includePin: role !== 'driver' }));
+      const threadClosed: Record<string, string | null> = {};
+      for (const order of mappedOrders) {
+        threadClosed[mappers.threadKey({ kind: 'order', orderId: order.id, channel: 'pharmacist_to_customer' })] =
+          order.pharmacistChatClosedAt ?? null;
+        threadClosed[mappers.threadKey({ kind: 'order', orderId: order.id, channel: 'driver_to_customer' })] =
+          order.driverChatClosedAt ?? null;
+      }
+      for (const ping of pings) {
+        threadClosed[mappers.threadKey({ kind: 'ping', pingId: ping.id })] = ping.chatClosedAt ?? null;
       }
 
       setState((prev) => ({
@@ -122,8 +140,9 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         },
         stockItems,
         pings,
-        resetaOrders: orders.map((o) => mappers.mapOrder(o, { includePin: role !== 'driver' })),
+        resetaOrders: mappedOrders,
         reminders,
+        threadClosed: { ...prev.threadClosed, ...threadClosed },
         driverQueue: role === 'driver' ? mappers.mapDriverQueue(orders, viewer.id) : [],
         // The rider's active run is whichever dispatched order they own.
         activeOrderId:
@@ -133,6 +152,7 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             : prev.activeOrderId,
       }));
     } catch (err) {
+      if (refreshSeqRef.current !== seq || viewerRef.current?.id !== viewerId) return;
       setState((prev) => ({
         ...prev,
         loading: false,
@@ -203,6 +223,8 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (profile) {
       void refresh();
     } else {
+      refreshSeqRef.current += 1;
+      threadSeqRef.current = {};
       setState({ ...INITIAL_STATE, loading: false });
     }
   }, [profile, refresh]);
@@ -219,14 +241,18 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
-  const value: MedisinaContextValue = {
-    ...state,
-    refresh,
+  const setSeniorDiscount = useCallback(
+    (val: boolean) => setState((prev) => ({ ...prev, seniorDiscount: val })),
+    []
+  );
 
-    setSeniorDiscount: (val) => setState((prev) => ({ ...prev, seniorDiscount: val })),
-    setSearchQuery: (q) => setState((prev) => ({ ...prev, searchQuery: q })),
+  const setSearchQuery = useCallback(
+    (q: string) => setState((prev) => ({ ...prev, searchQuery: q })),
+    []
+  );
 
-    updateCustomerProfile: async (profile) => {
+  const updateCustomerProfile = useCallback(
+    async (profile: CustomerProfile) => {
       await run(async () => {
         const { user } = await api<{ user: Profile }>('/me', {
           method: 'PATCH',
@@ -246,8 +272,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setState((prev) => ({ ...prev, customerProfile: profile }));
       });
     },
+    [run]
+  );
 
-    addReminder: async ({ medName, schedule }) => {
+  const addReminder = useCallback(
+    async ({ medName, schedule }: { medName: string; schedule: string }) => {
       await run(async () => {
         const { reminder } = await api<{ reminder: ReminderRow }>('/reminders', {
           body: {
@@ -260,8 +289,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setState((prev) => ({ ...prev, reminders: [mapped, ...prev.reminders] }));
       });
     },
+    [run]
+  );
 
-    pingBotica: async (stockItemId) => {
+  const pingBotica = useCallback(
+    async (stockItemId: string) => {
       let pingId: string | null = null;
       await run(async () => {
         const viewer = viewerRef.current;
@@ -284,8 +316,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       return pingId;
     },
+    [run]
+  );
 
-    createPreorder: async (stockItem, quantity, details) => {
+  const createPreorder = useCallback(
+    async (stockItem: StockItem, quantity: number, details?: CheckoutDetails) => {
       let created: ResetaOrder | null = null;
       await run(async () => {
         const current = stateRef.current;
@@ -317,46 +352,49 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       return created;
     },
+    [run]
+  );
 
-    publishStock: async (input) => {
-      try {
-        const pharmacyId = viewerRef.current?.pharmacy?.id;
-        if (!pharmacyId) throw new Error('No verified botica is linked to this account yet');
-        const { item } = await api<{ item: InventoryRow }>('/stock', {
-          body: {
-            pharmacy_id: pharmacyId,
-            med_name: input.medName,
-            stock_count: input.stockCount,
-            unit_price: input.unitPrice,
-            dosage: input.dosage,
-            attach_to_reminders: input.attachToReminders,
-            photo_url: input.photoUrl,
-            generic_name: input.genericName,
-            brand_name: input.brandName,
-            dosage_form: input.dosageForm,
-            packaging_unit: input.packagingUnit,
-            rx_required: input.rxRequired,
-            expires_at: input.expiryDate ? new Date(input.expiryDate).toISOString() : undefined,
-            batch_number: input.batchNumber,
-            reorder_threshold: input.reorderThreshold,
-          },
-        });
-        if (!item.stock_code) throw new Error('The server did not assign a stock code.');
-        const mapped = mappers.mapStockItem(item);
-        setState((prev) => ({
-          ...prev,
-          error: null,
-          stockItems: [mapped, ...prev.stockItems.filter((stock) => stock.id !== mapped.id)],
-        }));
-        return { success: true, stockCode: item.stock_code };
-      } catch (err) {
-        const error = messageOf(err);
-        setState((prev) => ({ ...prev, error }));
-        return { success: false, error };
-      }
-    },
+  const publishStock = useCallback<MedisinaContextValue['publishStock']>(async (input) => {
+    try {
+      const pharmacyId = viewerRef.current?.pharmacy?.id;
+      if (!pharmacyId) throw new Error('No verified botica is linked to this account yet');
+      const { item } = await api<{ item: InventoryRow }>('/stock', {
+        body: {
+          pharmacy_id: pharmacyId,
+          med_name: input.medName,
+          stock_count: input.stockCount,
+          unit_price: input.unitPrice,
+          dosage: input.dosage,
+          attach_to_reminders: input.attachToReminders,
+          photo_url: input.photoUrl,
+          generic_name: input.genericName,
+          brand_name: input.brandName,
+          dosage_form: input.dosageForm,
+          packaging_unit: input.packagingUnit,
+          rx_required: input.rxRequired,
+          expires_at: input.expiryDate ? new Date(input.expiryDate).toISOString() : undefined,
+          batch_number: input.batchNumber,
+          reorder_threshold: input.reorderThreshold,
+        },
+      });
+      if (!item.stock_code) throw new Error('The server did not assign a stock code.');
+      const mapped = mappers.mapStockItem(item);
+      setState((prev) => ({
+        ...prev,
+        error: null,
+        stockItems: [mapped, ...prev.stockItems.filter((stock) => stock.id !== mapped.id)],
+      }));
+      return { success: true, stockCode: item.stock_code };
+    } catch (err) {
+      const error = messageOf(err);
+      setState((prev) => ({ ...prev, error }));
+      return { success: false, error };
+    }
+  }, []);
 
-    updateStockCount: async (stockId, delta) => {
+  const updateStockCount = useCallback(
+    async (stockId: string, delta: number) => {
       await run(async () => {
         const current = stateRef.current.stockItems.find((item) => item.id === stockId);
         if (!current) return;
@@ -383,8 +421,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       });
     },
+    [run]
+  );
 
-    respondToPing: async (pingId, action) => {
+  const respondToPing = useCallback(
+    async (pingId: string, action: 'confirmed' | 'passed') => {
       await run(async () => {
         const { ping } = await api<{ ping: PingRow }>(`/pings/${pingId}/respond`, {
           body: { status: action },
@@ -403,8 +444,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       });
     },
+    [run]
+  );
 
-    verifyResetaOrder: async (orderId) => {
+  const verifyResetaOrder = useCallback(
+    async (orderId: string) => {
       await run(async () => {
         await api(`/orders/${orderId}/verify`, { method: 'POST', body: { verified: true } });
         setState((prev) => ({
@@ -415,8 +459,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       });
     },
+    [run]
+  );
 
-    rejectResetaOrder: async (orderId, reason) => {
+  const rejectResetaOrder = useCallback(
+    async (orderId: string, reason: string) => {
       await run(async () => {
         await api(`/orders/${orderId}/verify`, {
           method: 'POST',
@@ -433,23 +480,26 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       });
     },
+    [run]
+  );
 
-    advanceDeliveryStep: async () => {
-      const order = stateRef.current.resetaOrders.find((o) => o.id === stateRef.current.activeOrderId);
-      if (!order || order.deliveryStep >= 4) return false;
-      const next = (order.deliveryStep + 1) as 2 | 3 | 4;
-      return run(async () => {
-        await api(`/orders/${order.id}/step`, { method: 'POST', body: { step: next } });
-        setState((prev) => ({
-          ...prev,
-          resetaOrders: prev.resetaOrders.map((o) =>
-            o.id === order.id ? { ...o, deliveryStep: next } : o
-          ),
-        }));
-      });
-    },
+  const advanceDeliveryStep = useCallback(async () => {
+    const order = stateRef.current.resetaOrders.find((o) => o.id === stateRef.current.activeOrderId);
+    if (!order || order.deliveryStep >= 4) return false;
+    const next = (order.deliveryStep + 1) as 2 | 3 | 4;
+    return run(async () => {
+      await api(`/orders/${order.id}/step`, { method: 'POST', body: { step: next } });
+      setState((prev) => ({
+        ...prev,
+        resetaOrders: prev.resetaOrders.map((o) =>
+          o.id === order.id ? { ...o, deliveryStep: next } : o
+        ),
+      }));
+    });
+  }, [run]);
 
-    confirmDelivery: async (orderId, pin) =>
+  const confirmDelivery = useCallback(
+    async (orderId: string, pin: string) =>
       run(async () => {
         await api(`/orders/${orderId}/step`, {
           method: 'POST',
@@ -467,8 +517,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               : prev.activeOrderId,
         }));
       }),
+    [run]
+  );
 
-    acceptQueueTicket: async (ticketId) => {
+  const acceptQueueTicket = useCallback(
+    async (ticketId: string) => {
       try {
         await api(`/orders/${ticketId}/accept`, { method: 'POST' });
         await refresh(); // rebuilds the queue and points activeOrderId at the new run
@@ -479,8 +532,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return false;
       }
     },
+    [refresh]
+  );
 
-    declineQueueTicket: async (ticketId) => {
+  const declineQueueTicket = useCallback(
+    async (ticketId: string) => {
       return run(async () => {
         await api(`/orders/${ticketId}/decline`, { method: 'POST' });
         setState((prev) => ({
@@ -489,8 +545,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       });
     },
+    [run]
+  );
 
-    withdrawActiveRun: async (orderId, reason) =>
+  const withdrawActiveRun = useCallback(
+    async (orderId: string, reason: string) =>
       run(async () => {
         await api(`/orders/${orderId}/withdraw`, { method: 'POST', body: { reason } });
         setState((prev) => ({
@@ -502,10 +561,16 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               : prev.activeOrderId,
         }));
       }),
+    [run]
+  );
 
-    activateQueueTicket: (ticketId) => setState((prev) => ({ ...prev, activeOrderId: ticketId })),
+  const activateQueueTicket = useCallback(
+    (ticketId: string) => setState((prev) => ({ ...prev, activeOrderId: ticketId })),
+    []
+  );
 
-    markReminderTaken: async (reminderId) => {
+  const markReminderTaken = useCallback(
+    async (reminderId: string) => {
       await run(async () => {
         await api(`/reminders/${reminderId}/toggle`, { method: 'POST', body: { action: 'taken' } });
         setState((prev) => ({
@@ -522,8 +587,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       });
     },
+    [run]
+  );
 
-    snoozeReminder: async (reminderId) => {
+  const snoozeReminder = useCallback(
+    async (reminderId: string) => {
       await run(async () => {
         await api(`/reminders/${reminderId}/toggle`, {
           method: 'POST',
@@ -539,49 +607,160 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       });
     },
+    [run]
+  );
 
-    loadThread: async (target) => {
-      const viewer = viewerRef.current;
-      if (!viewer) return;
-      try {
-        const { messages } = await api<{ messages: MessageRow[] }>(
-          `/messages?${mappers.threadQuery(target)}`
-        );
-        const key = mappers.threadKey(target);
-        setState((prev) => ({
-          ...prev,
-          error: null,
-          threads: {
-            ...prev.threads,
-            [key]: messages.map((message) => mappers.mapMessage(message, viewer.id)),
-          },
-        }));
-      } catch (err) {
-        setState((prev) => ({ ...prev, error: messageOf(err) }));
-      }
-    },
+  const loadThread = useCallback(async (target: ThreadTarget) => {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    const key = mappers.threadKey(target);
+    const seq = (threadSeqRef.current[key] ?? 0) + 1;
+    threadSeqRef.current[key] = seq;
+    const viewerId = viewer.id;
+    try {
+      const res = await api<{ messages: MessageRow[]; closed?: boolean; closed_at?: string | null }>(
+        `/messages?${mappers.threadQuery(target)}`
+      );
+      if (threadSeqRef.current[key] !== seq || viewerRef.current?.id !== viewerId) return;
+      const mapped = mappers.dedupeMessages(
+        res.messages.map((message) => mappers.mapMessage(message, viewerId))
+      );
+      setState((prev) => ({
+        ...prev,
+        error: null,
+        threads: {
+          ...prev.threads,
+          [key]: mapped,
+        },
+        threadClosed: {
+          ...prev.threadClosed,
+          [key]: res.closed_at ?? null,
+        },
+      }));
+    } catch (err) {
+      if (threadSeqRef.current[key] !== seq || viewerRef.current?.id !== viewerId) return;
+      setState((prev) => ({ ...prev, error: messageOf(err) }));
+    }
+  }, []);
 
-    sendThreadMessage: async (target, text) => {
-      const viewer = viewerRef.current;
-      if (!viewer) return;
-      try {
-        const body =
+  const sendThreadMessage = useCallback(async (target: ThreadTarget, text: string) => {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    try {
+      const body =
+        target.kind === 'order'
+          ? { order_id: target.orderId, channel: target.channel, message: text }
+          : { ping_id: target.pingId, channel: 'pharmacist_to_customer' as const, message: text };
+      const { message } = await api<{ message: MessageRow }>('/messages', { body });
+      const key = mappers.threadKey(target);
+      const mapped: ChatMessage = mappers.mapMessage(message, viewer.id);
+      setState((prev) => ({
+        ...prev,
+        error: null,
+        threads: {
+          ...prev.threads,
+          [key]: mappers.dedupeMessages([...(prev.threads[key] ?? []), mapped]),
+        },
+      }));
+    } catch (err) {
+      setState((prev) => ({ ...prev, error: messageOf(err) }));
+    }
+  }, []);
+
+  const closeThread = useCallback(async (target: ThreadTarget) => {
+    const viewer = viewerRef.current;
+    if (!viewer) return false;
+    try {
+      const body =
+        target.kind === 'order'
+          ? { order_id: target.orderId, channel: target.channel }
+          : { ping_id: target.pingId, channel: 'pharmacist_to_customer' as const };
+      const { closed_at } = await api<{ closed: boolean; closed_at: string }>('/messages/close', {
+        body,
+      });
+      const key = mappers.threadKey(target);
+      setState((prev) => ({
+        ...prev,
+        error: null,
+        threadClosed: { ...prev.threadClosed, [key]: closed_at },
+        resetaOrders:
           target.kind === 'order'
-            ? { order_id: target.orderId, channel: target.channel, message: text }
-            : { ping_id: target.pingId, channel: 'pharmacist_to_customer' as const, message: text };
-        const { message } = await api<{ message: MessageRow }>('/messages', { body });
-        const key = mappers.threadKey(target);
-        const mapped: ChatMessage = mappers.mapMessage(message, viewer.id);
-        setState((prev) => ({
-          ...prev,
-          error: null,
-          threads: { ...prev.threads, [key]: [...(prev.threads[key] ?? []), mapped] },
-        }));
-      } catch (err) {
-        setState((prev) => ({ ...prev, error: messageOf(err) }));
-      }
-    },
-  };
+            ? prev.resetaOrders.map((order) =>
+                order.id === target.orderId
+                  ? target.channel === 'pharmacist_to_customer'
+                    ? { ...order, pharmacistChatClosedAt: closed_at }
+                    : { ...order, driverChatClosedAt: closed_at }
+                  : order
+              )
+            : prev.resetaOrders,
+        pings:
+          target.kind === 'ping'
+            ? prev.pings.map((ping) =>
+                ping.id === target.pingId ? { ...ping, chatClosedAt: closed_at } : ping
+              )
+            : prev.pings,
+      }));
+      return true;
+    } catch (err) {
+      setState((prev) => ({ ...prev, error: messageOf(err) }));
+      return false;
+    }
+  }, []);
+
+  const value = useMemo<MedisinaContextValue>(
+    () => ({
+      ...state,
+      refresh,
+      setSeniorDiscount,
+      setSearchQuery,
+      updateCustomerProfile,
+      addReminder,
+      pingBotica,
+      createPreorder,
+      publishStock,
+      updateStockCount,
+      respondToPing,
+      verifyResetaOrder,
+      rejectResetaOrder,
+      advanceDeliveryStep,
+      confirmDelivery,
+      acceptQueueTicket,
+      declineQueueTicket,
+      withdrawActiveRun,
+      activateQueueTicket,
+      markReminderTaken,
+      snoozeReminder,
+      loadThread,
+      sendThreadMessage,
+      closeThread,
+    }),
+    [
+      state,
+      refresh,
+      setSeniorDiscount,
+      setSearchQuery,
+      updateCustomerProfile,
+      addReminder,
+      pingBotica,
+      createPreorder,
+      publishStock,
+      updateStockCount,
+      respondToPing,
+      verifyResetaOrder,
+      rejectResetaOrder,
+      advanceDeliveryStep,
+      confirmDelivery,
+      acceptQueueTicket,
+      declineQueueTicket,
+      withdrawActiveRun,
+      activateQueueTicket,
+      markReminderTaken,
+      snoozeReminder,
+      loadThread,
+      sendThreadMessage,
+      closeThread,
+    ]
+  );
 
   return <MedisinaContext.Provider value={value}>{children}</MedisinaContext.Provider>;
 };

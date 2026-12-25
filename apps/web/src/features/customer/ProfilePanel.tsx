@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CustomerProfile, ResetaOrder } from '../../store/medisinaStore';
 
 type ProfileSection = 'details' | 'orders';
@@ -27,12 +27,24 @@ export const ProfilePanel: React.FC<{
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [receiptOrder, setReceiptOrder] = useState<ResetaOrder | null>(null);
   const [saved, setSaved] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setDraft(profile), [profile]);
   useEffect(() => setSection(initialSection), [initialSection]);
   useEffect(() => () => {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
   }, [photoPreview]);
+
+  useEffect(() => {
+    if (!receiptOrder) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setReceiptOrder(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [receiptOrder]);
 
   const visibleOrders = useMemo(() => orders.filter((order) => {
     if (filter === 'completed') return order.deliveryStep === 4;
@@ -67,20 +79,49 @@ export const ProfilePanel: React.FC<{
             setSaved(true);
           }}
         >
-          <div className="flex items-center gap-gutter-md">
+          <div className="flex items-center gap-gutter-md min-w-0">
             <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-primary-container text-primary">
               {photoPreview ? <img src={photoPreview} alt="Profile preview" className="size-full object-cover" /> : <span className="material-symbols-outlined text-[32px]" aria-hidden="true">person</span>}
             </div>
-            <label className="font-label text-label-sm text-primary">
-              Add profile photo
-              <input type="file" accept="image/*" className="mt-1 block max-w-full text-label-sm text-on-surface-variant" onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file && file.type.startsWith('image/')) {
-                  setPhotoPreview(URL.createObjectURL(file));
-                }
-              }} />
-              <span className="mt-1 block font-body text-label-sm text-on-surface-variant">Preview only. The photo is not uploaded.</span>
-            </label>
+            <div className="flex min-w-0 flex-1 flex-col gap-gutter-xs">
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                aria-label="Upload profile photo"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file && file.type.startsWith('image/')) {
+                    setPhotoPreview(URL.createObjectURL(file));
+                  }
+                }}
+              />
+              <div className="flex flex-wrap items-center gap-gutter-xs">
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-label text-label-sm text-primary hover:bg-surface-container"
+                >
+                  {photoPreview ? 'Change photo' : 'Upload photo'}
+                </button>
+                {photoPreview && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoPreview(null);
+                      if (photoInputRef.current) photoInputRef.current.value = '';
+                    }}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-md font-label text-label-sm text-on-surface-variant hover:bg-surface-container-low"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <span className="font-body text-label-sm text-on-surface-variant">
+                Preview only. The photo is not uploaded.
+              </span>
+            </div>
           </div>
 
           <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">

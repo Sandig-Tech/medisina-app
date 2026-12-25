@@ -1,5 +1,6 @@
 ﻿import React from 'react';
 import { ResetaOrder } from '../../../store/medisinaStore';
+import { formatOrderNumber } from '../../../lib/format';
 import { SignedImage } from '../../shared/SignedImage';
 
 interface PrescriptionPreviewModalProps {
@@ -24,17 +25,20 @@ export const PrescriptionPreviewModal: React.FC<PrescriptionPreviewModalProps> =
       className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl"
     >
       <div className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="font-mono text-mono-sm text-primary uppercase">℞ Prescription Slip</p>
-          <h3 className="font-headline text-headline-md text-on-surface">
-            Reseta {order.orderNumber}
+          <h3
+            title={order.orderNumber}
+            className="font-headline text-headline-md text-on-surface truncate"
+          >
+            Reseta {formatOrderNumber(order.orderNumber)}
           </h3>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close reseta preview"
-          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md bg-surface-container text-on-surface hover:bg-surface-container-high"
+          className="min-h-[44px] min-w-[44px] shrink-0 inline-flex items-center justify-center rounded-md bg-surface-container text-on-surface hover:bg-surface-container-high"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">
             close
@@ -66,8 +70,20 @@ export const PrescriptionPreviewModal: React.FC<PrescriptionPreviewModalProps> =
                 Loading reseta photo…
               </p>
             }
+            errorFallback={
+              <p className="mt-gutter-sm font-label text-label-sm text-on-error-container bg-error-container rounded-DEFAULT px-gutter-sm py-gutter-xs">
+                Could not load reseta photo — verify the original at pickup.
+              </p>
+            }
           />
         )}
+
+        <div className="border-t border-outline-variant pt-gutter-sm">
+          <p className="font-label text-label-sm text-on-surface-variant">Order ID</p>
+          <p className="font-mono text-mono-sm text-on-surface break-all">
+            {order.orderNumber}
+          </p>
+        </div>
 
         <div className="border-t border-outline-variant pt-gutter-sm">
           <p className="font-label text-label-sm text-on-surface-variant">Patient</p>

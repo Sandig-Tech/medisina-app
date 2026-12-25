@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { formatOrderNumber } from '../../lib/format';
 import type { DriverQueueTicket } from '../../store/medisinaStore';
 
 type QueueFilter = 'all' | 'available' | 'active';
@@ -77,17 +78,17 @@ const QueueTabContent: React.FC<QueueTabProps> = ({
       visibleTickets.map((ticket) => (
         <article
           key={ticket.id}
-          className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md"
+          className="min-w-0 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md"
         >
-          <header className="flex items-start justify-between gap-gutter-sm">
+          <header className="flex min-w-0 items-start justify-between gap-gutter-sm">
             <div className="min-w-0">
-              <h3 className="font-headline text-title-md text-on-surface">
-                {ticket.orderNumber}
+              <h3 title={ticket.orderNumber} className="font-headline text-title-md text-on-surface break-words">
+                {formatOrderNumber(ticket.orderNumber)}
               </h3>
-              <p className="font-body text-body-md text-on-surface-variant">
+              <p className="font-body text-body-md text-on-surface-variant break-words">
                 {ticket.routeLabel}
               </p>
-              <p className="font-body text-label-sm text-on-surface-variant mt-gutter-xs">
+              <p className="font-body text-label-sm text-on-surface-variant mt-gutter-xs break-words">
                 {ticket.medSummary} · {ticket.patientName}
               </p>
             </div>
@@ -100,10 +101,10 @@ const QueueTabContent: React.FC<QueueTabProps> = ({
             <button
               type="button"
               onClick={async () => {
-                if (await onAccept(ticket.id)) onToast(`${ticket.orderNumber} accepted. You can start it from My runs.`);
+                if (await onAccept(ticket.id)) onToast(`${formatOrderNumber(ticket.orderNumber)} accepted. You can start it from My runs.`);
               }}
-              aria-label={`Accept ${ticket.orderNumber}`}
-              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors"
+              aria-label={`Accept ${formatOrderNumber(ticket.orderNumber)}`}
+              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors"
             >
               Accept Pickup
             </button>
@@ -113,7 +114,7 @@ const QueueTabContent: React.FC<QueueTabProps> = ({
               onClick={() => {
                 onActivate(ticket.id);
                 onOpenRun();
-                onToast(`Switched active run to ${ticket.orderNumber}`);
+                onToast(`Switched active run to ${formatOrderNumber(ticket.orderNumber)}`);
               }}
               className="min-h-[48px] w-full rounded-md bg-secondary text-on-secondary font-label text-label-lg hover:opacity-95 transition-opacity"
             >
@@ -124,7 +125,7 @@ const QueueTabContent: React.FC<QueueTabProps> = ({
             <button
               type="button"
               onClick={async () => {
-                if (await onDecline(ticket.id)) onToast(`${ticket.orderNumber} declined and removed from your queue.`);
+                if (await onDecline(ticket.id)) onToast(`${formatOrderNumber(ticket.orderNumber)} declined and removed from your queue.`);
               }}
               className="min-h-[48px] w-full rounded-md bg-surface-container-lowest border border-outline-variant text-primary font-label text-label-lg hover:bg-surface-container-low transition-colors"
             >

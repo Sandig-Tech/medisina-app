@@ -90,7 +90,7 @@ const MedisinaWorkspace: React.FC = () => {
   const banner = pharmacyIssue ?? pendingRequest;
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface">
+    <div className="min-h-screen bg-surface text-on-surface overflow-x-clip">
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-gutter-md border-b border-outline-variant bg-surface-container-lowest/95 px-gutter-md backdrop-blur sm:px-gutter-lg">
         <a href="#top" className="font-display text-headline-md text-primary">Medisina</a>
         <div className="flex items-center gap-gutter-sm">

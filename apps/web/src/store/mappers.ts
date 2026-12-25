@@ -53,6 +53,7 @@ export interface PingRow {
   inventory_id: string;
   status: 'pending' | 'confirmed' | 'passed';
   created_at: string;
+  chat_closed_at?: string | null;
   users?: { name?: string | null; address?: string | null } | { name?: string | null; address?: string | null }[] | null;
   store_inventory?: {
     medicines?: MedicineRow | MedicineRow[] | null;
@@ -81,6 +82,8 @@ export interface OrderRow {
   pickup_pin?: string | null;
   total_price: number;
   created_at: string;
+  pharmacist_chat_closed_at?: string | null;
+  driver_chat_closed_at?: string | null;
   pharmacies?: PharmacyRow | PharmacyRow[] | null;
   users?: { name?: string | null } | { name?: string | null }[] | null;
   store_inventory?: {
@@ -208,6 +211,7 @@ export function mapPing(row: PingRow): StockPing {
     timeAgo: timeAgo(row.created_at),
     createdAt: Date.parse(row.created_at),
     status: row.status,
+    chatClosedAt: row.chat_closed_at ?? null,
   };
 }
 
@@ -246,6 +250,8 @@ export function mapOrder(row: OrderRow, opts: { includePin: boolean }): ResetaOr
     createdAt: Date.parse(row.created_at),
     deliveryStep: (row.delivery_step as 1 | 2 | 3 | 4) ?? 1,
     ...(opts.includePin && row.pickup_pin ? { pickupPin: row.pickup_pin } : {}),
+    pharmacistChatClosedAt: row.pharmacist_chat_closed_at ?? null,
+    driverChatClosedAt: row.driver_chat_closed_at ?? null,
   };
 }
 
@@ -300,4 +306,16 @@ export function mapMessage(row: MessageRow, viewerId: string): ChatMessage {
     text: row.message,
     timestamp: clockTime(row.sent_at),
   };
+}
+
+/** Deduplicates messages by id while preserving order (prevents React duplicate-key warnings). */
+export function dedupeMessages(messages: ChatMessage[]): ChatMessage[] {
+  const seen = new Set<string>();
+  const out: ChatMessage[] = [];
+  for (const msg of messages) {
+    if (seen.has(msg.id)) continue;
+    seen.add(msg.id);
+    out.push(msg);
+  }
+  return out;
 }

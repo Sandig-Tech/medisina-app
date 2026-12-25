@@ -1,5 +1,6 @@
 ﻿import React from 'react';
 import { StockItem } from '../../store/medisinaStore';
+import { formatExpiryDate } from '../../lib/format';
 import { SignedImage } from '../shared/SignedImage';
 
 interface InventoryPanelProps {
@@ -25,7 +26,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
       <button
         type="button"
         onClick={onOpenAddStock}
-        className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap shrink-0 hover:bg-primary-container transition-colors"
+        className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap shrink-0 hover:bg-primary/90 transition-colors"
       >
         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
           add
@@ -87,12 +88,13 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
     ) : (
       <div className="grid grid-cols-1 gap-gutter-sm">
         {items.map((item) => {
+          const formattedExpiry = formatExpiryDate(item.expiryDate);
           return (
             <article
               key={item.id}
-              className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm"
+              className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm"
             >
-              <div className="flex items-start gap-gutter-sm min-w-0 flex-1">
+              <div className="flex items-start gap-gutter-sm min-w-0">
                 {item.photoUrl ? (
                   <SignedImage
                     path={item.photoUrl}
@@ -130,49 +132,51 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
                     </span>
                   </div>
 
-                  <h3 className="font-headline text-title-md text-on-surface truncate">
+                  <h3 className="font-headline text-title-md text-on-surface leading-snug break-words">
                     {item.medName}
                   </h3>
-
-                  <div className="flex flex-wrap items-center gap-gutter-sm">
-                    <span className="font-mono text-mono-md text-on-surface tabular-nums">
-                      ₱{item.basePrice.toFixed(2)}
-                    </span>
-                    <span className="font-body text-label-sm text-on-surface-variant truncate">
-                      {item.dosageForm ?? 'Tablet'} · {item.rxRequired ? 'Rx' : 'OTC'}
-                      {item.expiryDate ? ` · Exp ${item.expiryDate}` : ''}
-                    </span>
-                  </div>
                 </div>
               </div>
 
-              <div
-                className="flex items-center gap-gutter-xs shrink-0 bg-surface-container-low border border-outline-variant rounded-md p-1"
-                aria-label={`Quantity stepper for ${item.medName}`}
-              >
-                <button
-                  type="button"
-                  onClick={() => onAdjustCount(item.id, -1)}
-                  aria-label={`Decrease ${item.medName} stock`}
-                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    remove
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-t border-outline-variant/60 pt-gutter-sm">
+                <div className="flex flex-wrap items-baseline gap-x-gutter-sm gap-y-0.5 min-w-0 flex-1">
+                  <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                    ₱{item.basePrice.toFixed(2)}
                   </span>
-                </button>
-                <span className="min-w-[32px] text-center font-mono text-mono-md text-on-surface tabular-nums">
-                  {item.stockCount}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onAdjustCount(item.id, 1)}
-                  aria-label={`Increase ${item.medName} stock`}
-                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT bg-primary text-on-primary hover:bg-primary-container transition-colors"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    add
+                  <span className="font-body text-label-sm text-on-surface-variant">
+                    {item.dosageForm ?? 'Tablet'} · {item.rxRequired ? 'Rx' : 'OTC'}
+                    {formattedExpiry ? ` · Exp ${formattedExpiry}` : ''}
                   </span>
-                </button>
+                </div>
+
+                <div
+                  className="flex items-center gap-gutter-xs shrink-0 bg-surface-container-low border border-outline-variant rounded-md p-1"
+                  aria-label={`Quantity stepper for ${item.medName}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onAdjustCount(item.id, -1)}
+                    aria-label={`Decrease ${item.medName} stock`}
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-DEFAULT bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container"
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      remove
+                    </span>
+                  </button>
+                  <span className="min-w-[32px] text-center font-mono text-mono-md text-on-surface tabular-nums">
+                    {item.stockCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onAdjustCount(item.id, 1)}
+                    aria-label={`Increase ${item.medName} stock`}
+                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-DEFAULT bg-primary text-on-primary hover:bg-primary/90 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      add
+                    </span>
+                  </button>
+                </div>
               </div>
             </article>
           );

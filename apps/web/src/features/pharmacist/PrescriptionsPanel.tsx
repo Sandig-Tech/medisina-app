@@ -1,5 +1,6 @@
 ﻿import React, { useMemo, useState } from 'react';
 import { ResetaOrder } from '../../store/medisinaStore';
+import { formatOrderNumber } from '../../lib/format';
 import { PRESCRIPTION_REJECTION_REASONS } from './formConstants';
 import { SearchFilterBar } from './SearchFilterBar';
 import { ActiveCustomerChat, PreOrderStatusFilter, SortOrder } from './types';
@@ -99,11 +100,14 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                 className="w-full p-gutter-md flex items-center justify-between gap-gutter-sm text-left hover:bg-surface-container-low transition-colors min-h-[56px]"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-gutter-xs">
-                    <span className="font-mono text-mono-md text-primary">
-                      {order.orderNumber}
+                  <div className="flex flex-wrap items-center gap-gutter-xs min-w-0">
+                    <span
+                      title={order.orderNumber}
+                      className="font-mono text-mono-md text-primary shrink-0"
+                    >
+                      {formatOrderNumber(order.orderNumber)}
                     </span>
-                    <span className="font-headline text-title-md text-on-surface truncate">
+                    <span className="font-headline text-title-md text-on-surface truncate min-w-0">
                       {order.patientName}
                     </span>
                   </div>
@@ -182,7 +186,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                             setExpandedRejectOrderId(null);
                             onNotify('Reseta verified & ready for rider pickup.');
                           }}
-                          className="min-h-[48px] px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container transition-colors"
+                          className="min-h-[48px] px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90 transition-colors"
                         >
                           Log Pharmacist Verification
                         </button>
