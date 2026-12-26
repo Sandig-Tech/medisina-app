@@ -61,8 +61,8 @@ The customer screen sends every action to the API and shows a loading/error bann
 | C4 | Stock ping to pharmacist (<5 min) | Partial | Web wired: `POST /api/pings`, ping threads in `/api/messages`. Needs a live pass + real notification. |
 | C5 | Pre-order with *reseta* upload | Partial | Web wired: `POST /api/uploads` (private bucket) → `rx_image_url` on `POST /api/orders`. Orders for `rx_required` medicines require the photo: blocked client-side and `422 RX_IMAGE_REQUIRED` at the API. Needs a live pass. |
 | C6 | Senior/PWD discount estimate | Partial | `POST /api/orders` prices server-side with a 20% estimate and returns the total shown by the web. PWD eligibility is not implemented. Pharmacy staff must verify eligibility. |
-| C7 | Pharmacist-to-Customer chat | Partial | Web wired to `/api/messages` (order channel + ad-hoc ping threads). Live delivery via Realtime ([ADR-0015](./docs/adr/0015-realtime-chat-delivery.md)). Needs a live pass. |
-| C8 | Driver-to-Customer chat | Partial | Web wired to `/api/messages` (`driver_to_customer` channel). Live delivery via Realtime. Needs a live pass. |
+| C7 | Pharmacist-to-Customer chat | Partial | Web wired to `/api/messages` (order channel + ad-hoc ping threads). Live delivery via Realtime ([ADR-0015](./docs/adr/0015-realtime-chat-delivery.md)). Live delivery confirmed working. |
+| C8 | Driver-to-Customer chat | Partial | Web wired to `/api/messages` (`driver_to_customer` channel). Live delivery via Realtime. Live delivery confirmed working. |
 | C9 | Offline Pill Reminders (Taken/Snooze/refill) | Partial | Web wired to `/api/reminders` (`taken_at` / `snoozed_until`); the medicine field is a dropdown of the customer's order medicines with a free-text "Other" fallback; **no scheduling, alarm, or notification fires.** |
 | C10 | "Verify with your pharmacist" + `verifiedBy` | Done | Shown on reminder cards; `verified_by` comes from the server. |
 | C11 | Order tracking / delivery steps (1–4) | Partial | Web completes delivery only through the driver's PIN entry (`step: 4`). The customer sees the PIN on the active-order card and in the Rider Chat header (client-side display only, never a chat message). The app-confirmation endpoints remain server-side for compatibility but no client calls them ([ADR-0014](./docs/adr/0014-pin-only-delivery-confirmation.md)). Needs a live pass. |
@@ -91,7 +91,7 @@ API reference: [`docs/driver-api-spec.md`](./docs/driver-api-spec.md). The web d
 | D1 | Delivery queue (pickup/drop-off tickets) | Partial | Built from `GET /api/orders`; supports All, Available, and My runs filters. Drivers can keep and switch between multiple accepted runs. Needs a live pass. |
 | D2 | Accept ticket → activate run | Partial | `POST /api/orders/:id/accept` atomically claims the order and creates an initial customer chat message. Driver remains on Queue after accepting. Needs a live pass. |
 | D3 | Delivery status updates (steps 1–4) | Partial | `POST /api/orders/:id/step` enforces owned-run transitions. The active run can be selected and completed individually. Needs a live pass. |
-| D4 | Driver-to-Customer chat | Partial | Separate per-order threads, initial rider message, quick replies, and return-to-run navigation. Live delivery via Realtime. Needs a live pass. |
+| D4 | Driver-to-Customer chat | Partial | Separate per-order threads, initial rider message, quick replies, and return-to-run navigation. Live delivery via Realtime. Live message delivery confirmed working. |
 | D5 | Delivery confirmation | Partial | PIN-only completion in the web client: the driver submits the customer's PIN at step 3→4, and an **Ask customer to have pickup PIN ready** button sends a preset `driver_to_customer` chat message with a 30-second cooldown. PIN fields stay hidden from drivers. The legacy `request-confirmation`/`confirm` routes, the 15-minute server expiry, and migration `0008` remain for compatibility but no client calls them. Stuck-run release requires recovered and inspected medicine plus an audited admin operation. Needs a live pass. |
 
 ### 1.4 Platform / PWA Infrastructure
@@ -120,7 +120,7 @@ API reference: [`docs/driver-api-spec.md`](./docs/driver-api-spec.md). The web d
 | B7 | Live Supabase project + `.env` | Missing | Provision a project, apply migrations `0001`–`0009`, register real accounts, and set both environment files ([run-the-app](./docs/workflows/run-the-app.md)). **Blocks live verification below.** |
 | B8 | Replace web store actions with API calls | Done | `medisinaStore.tsx` is async and API-backed: `refresh()` loads stock/pings/orders/reminders, every action POSTs/PATCHes then updates optimistically, `loadThread`/`sendThreadMessage` cover chat. localStorage, `store/sync/*` and `resetDemoState` deleted; `useMedisina()` surface kept ([ADR-0010](./docs/adr/0010-api-single-store.md)). |
 | B9 | Supabase Storage (reseta + stock photos) | Partial | Client wiring done: `POST /api/uploads` from checkout and Add Stock, `SignedImage` renders via `GET /api/uploads?path=`; bucket + RLS in `0005`. Needs a live pass. |
-| B10 | Realtime channels (chat + pings) | Partial | Open chat threads receive new messages over private Broadcast channels ([ADR-0015](./docs/adr/0015-realtime-chat-delivery.md)). Ping status updates are not live. Needs a live pass. |
+| B10 | Realtime channels (chat + pings) | Partial | Open chat threads receive new messages over private Broadcast channels ([ADR-0015](./docs/adr/0015-realtime-chat-delivery.md)). Ping status updates are not live. Chat delivery confirmed working; the denied-access check is still to be recorded. |
 | B11 | PostGIS nearest-*botica* queries | Missing | The customer view shows saved pharmacy addresses. It does not calculate nearest pharmacies or distance. |
 | B12 | Web Push notifications | Missing | No push subscription. |
 | B13 | SMS fallback gateway | Missing | Not started. |
@@ -205,7 +205,7 @@ API reference: [`docs/driver-api-spec.md`](./docs/driver-api-spec.md). The web d
 2. **Browser-pass all three PWAs against the live project** — sign-in, stock, pings, preorder + reseta upload, chat threads, reminders, driver queue/accept/decline, PIN-confirmed delivery, pharmacist verify/publish (B4, B5, B8, B9, B16, B21, B17, C*, P*, D*). The store's error banner surfaces API failures.
 3. **Run the API routes against the live DB** — the Supabase embeds, the `0003` generated columns, the `0005` chat constraint, and the uploads bucket have only been exercised against a fake (B4, B16, B21).
 4. **Deploy the two Vercel projects** — API (`apps/api`, Hono default-export integration) and web (`apps/web`). Enable source files outside the API root so its `@medisina/shared` workspace dependency is available. Set `VITE_API_URL` and `ALLOWED_ORIGINS` (B15; [run-the-app](./docs/workflows/run-the-app.md)).
-5. **Verify live chat, then live ping updates** — two-session test for each chat pair and a denied-access check (C7, C8), then ping status events (B10).
+5. **Live ping updates** — confirm unrelated users are denied on chat channels, then add ping status events (B10).
 6. **Notifications** — Web Push first, SMS fallback; make reminders actually fire offline (B12, B13, B14).
 7. **Onboarding** — admin screen to approve role requests, and capture PRC/LTO details at pharmacist sign-up (B18).
 8. **Prove audit end-to-end** — verify `audit_logs` rows on every write (B6/P8).
