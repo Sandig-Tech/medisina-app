@@ -25,7 +25,7 @@ Copy `routes/stock.ts` or `routes/orders.ts` as the reference pattern, and mount
 ## 4. Web (`apps/web/src/features/<role>/`)
 - Put UI in the owning feature folder. Don't cross-import between features — shared bits go in `features/shared/`.
 - Fetch through the API with `api()` from `src/lib/api.ts` (it attaches the Supabase session token). The role and user come from `useAuth()` (`src/auth/AuthProvider.tsx`). Keep the `useMedisina()` surface stable where possible. The store has no local persistence or second data path ([ADR-0010](../adr/0010-api-single-store.md)).
-- Require an authenticated profile before opening a role workspace. Do not add sample records to the client or database. Without Supabase configuration, show setup instructions ([ADR-0009](../adr/0009-demo-and-live-modes.md)). Keep synthetic records in `src/store/fixtures.ts` for unit tests only.
+- Require an authenticated profile before opening a role workspace. Do not add sample records to the client or database. Without Supabase configuration, show setup instructions ([ADR-0009](../adr/0009-authenticated-workspaces.md)). Keep synthetic records in `src/store/fixtures.ts` for unit tests only.
 - Use Tailwind M3 tokens only; Material Symbols for icons.
 
 ## 5. Verify

@@ -27,7 +27,7 @@ The role comes from the server so the screen can never show a role the API would
 
 ## Steps
 
-1. `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are required. Without them, the app shows setup instructions and does not open a role workspace ([ADR-0009](../../adr/0009-demo-and-live-modes.md)).
+1. `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are required. Without them, the app shows setup instructions and does not open a role workspace ([ADR-0009](../../adr/0009-authenticated-workspaces.md)).
 2. `AuthProvider` subscribes to Supabase auth events. `INITIAL_SESSION` restores a stored session on reload; the handler defers its work a tick because calling supabase-js inside the callback can deadlock (`apps/web/src/auth/AuthProvider.tsx:74-89`).
 3. Sign-in uses `signInWithPassword`; registration uses `signUp` with the name and, for pharmacist or driver, `requested_role` in the metadata (`apps/web/src/auth/AuthProvider.tsx:91-112`). With email confirmation on, the user must confirm before signing in; with it off they are signed in immediately.
 4. A new `auth.users` row fires `handle_new_user`, which creates the `users` row as a `customer` and stores `requested_role` only if it is `pharmacist` or `driver` (`supabase/migrations/0004_requested_role.sql:16`).
