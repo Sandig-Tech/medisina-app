@@ -1,5 +1,28 @@
 # Medisina
 
+## Quick start
+
+```bash
+npm install          # root, uses workspaces
+npm run dev:web      # → http://localhost:3000
+npm run dev:api      # → :8787 (boots without Supabase; /health reports state; reads apps/api/.env)
+npm run lint         # tsc across workspaces — run before finishing
+```
+
+### Modifying environment variables for local testing
+
+```sh
+$ ALLOWED_ORIGINS=<your_domain_url> npm run dev:api # point url to front-end url to allow CORS.
+$ LOG_LEVEL=<info|debug> npm run dev:api # helpful for figuring out errors
+$ ALLOWED_HOSTS=<your_domain_url> npm run dev:web # point url to front-end url to prevent site from being blocked.
+```
+```
+```
+
+---
+
+# What is Medisina?
+
 Web-based healthcare access platform (PWA) for the Sayre Highway corridor in Bukidnon, Philippines — connecting patients, FDA-licensed independent *boticas*, delivery riders, and hospitals.
 
 **Product goal:** reduce fragmented medicine stock visibility ("pharmacy hopping") and post-purchase dosing confusion through real-time stock checks, pre-ordering, Picture-to-Stock inventory entry, role-separated chats, and offline pill reminders.
@@ -21,15 +44,6 @@ Web-based healthcare access platform (PWA) for the Sayre Highway corridor in Buk
 | [`apps/api/`](./apps/api/) | Hono thin API (auth, validation, audit, business rules) |
 | [`packages/shared/`](./packages/shared/) | Zod schemas — the client ⇄ API contract |
 | [`supabase/migrations/`](./supabase/migrations/) | SQL schema + RLS |
-
-## Quick start
-
-```bash
-npm install          # root, uses workspaces
-npm run dev:web      # → http://localhost:3000
-npm run dev:api      # → :8787 (boots without Supabase; /health reports state; reads apps/api/.env)
-npm run lint         # tsc across workspaces — run before finishing
-```
 
 The app requires an authenticated Supabase account to open a role workspace. Without Supabase configuration, it shows setup instructions. To run it with real data, create a Supabase project, apply `supabase/migrations/` in order (`0001`–`0008`), and configure the API (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`, optional `LOG_LEVEL`) and web (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) environment files. The app creates no sample records. See [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md) for setup, an authenticated walkthrough, deployment notes, and troubleshooting.
 
