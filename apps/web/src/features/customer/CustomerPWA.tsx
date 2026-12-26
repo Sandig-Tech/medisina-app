@@ -11,7 +11,6 @@ import { HomePanel } from './HomePanel';
 import { ProfilePanel } from './ProfilePanel';
 import { BottomNavigation } from '../shared/BottomNavigation';
 import { uploadImage } from '../../lib/api';
-import { deliveryConfirmationState } from '../../store/deliveryConfirmation';
 
 type CustomerTab = 'home' | 'medicines' | 'reminders' | 'chats' | 'profile';
 type ChatChannel = 'pharma' | 'driver';
@@ -41,7 +40,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     sendThreadMessage,
     updateCustomerProfile,
     addReminder,
-    confirmDeliveryByCustomer,
+    refreshOrders,
   } = useMedisina();
 
   const [activeTab, setActiveTab] = useState<CustomerTab>('home');
@@ -60,9 +59,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const [pharmaInput, setPharmaInput] = useState('');
   const [driverInput, setDriverInput] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
-  const [confirmSubmitting, setConfirmSubmitting] = useState(false);
-  const [confirmationNow, setConfirmationNow] = useState(() => Date.now());
   const [reminderMedName, setReminderMedName] = useState('');
   const [reminderSchedule, setReminderSchedule] = useState('');
   const [checkoutDetails, setCheckoutDetails] = useState<CheckoutDetails>({
@@ -84,16 +80,31 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     () => resetaOrders.find((order) => order.id === selectedOrderId) ?? resetaOrders[0],
     [resetaOrders, selectedOrderId]
   );
+  const hasActiveDelivery = Boolean(
+    activeOrder && activeOrder.rxStatus !== 'rejected' && activeOrder.deliveryStep < 4
+  );
 
   useEffect(() => {
-    if (activeOrder?.deliveryStep !== 3 || activeOrder.confirmedAt || activeOrder.confirmationRequestedAt === undefined) return;
-    const intervalId = window.setInterval(() => setConfirmationNow(Date.now()), 10_000);
+    if (activeTab !== 'chats' && !hasActiveDelivery) return;
+    if (activeTab === 'chats') void refreshOrders();
+    const intervalId = window.setInterval(() => {
+      void refreshOrders();
+    }, 10_000);
     return () => window.clearInterval(intervalId);
-  }, [activeOrder?.id, activeOrder?.deliveryStep, activeOrder?.confirmationRequestedAt, activeOrder?.confirmedAt]);
+  }, [activeTab, hasActiveDelivery, refreshOrders]);
+
   const driverChatOrders = useMemo(
     () => resetaOrders.filter((order) => order.driverAssigned),
     [resetaOrders]
   );
+
+  // If the customer is viewing Driver chat on an unassigned order and another
+  // order has a rider assigned (e.g. just refreshed), switch to that order.
+  useEffect(() => {
+    if (chatChannel === 'driver' && !activeOrder?.driverAssigned && driverChatOrders.length > 0) {
+      setSelectedOrderId(driverChatOrders[0].id);
+    }
+  }, [chatChannel, activeOrder?.driverAssigned, driverChatOrders]);
 
   // Two chat threads per order, plus one ad-hoc thread per stock ping — the
   // customer can talk to a botica before any order exists.
@@ -109,19 +120,26 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   }, [effectivePingId, activeOrder]);
   const driverTarget = useMemo<ThreadTarget | null>(
     () =>
-      activeOrder ? { kind: 'order', orderId: activeOrder.id, channel: 'driver_to_customer' } : null,
-    [activeOrder]
+      activeOrder?.driverAssigned
+        ? { kind: 'order', orderId: activeOrder.id, channel: 'driver_to_customer' }
+        : null,
+    [activeOrder?.id, activeOrder?.driverAssigned]
   );
 
   const pharmaMessages = pharmaTarget ? (threads[threadKey(pharmaTarget)] ?? []) : [];
   const driverMessages = driverTarget ? (threads[threadKey(driverTarget)] ?? []) : [];
 
-  // Fetch a thread's messages the first time it is shown (and on refresh the
-  // thread may be stale, so this runs whenever the target changes).
+  // Fetch the active thread's messages when shown and keep them fresh while
+  // the Chats tab is open.
   useEffect(() => {
     if (activeTab !== 'chats') return;
-    if (chatChannel === 'pharma' && pharmaTarget) void loadThread(pharmaTarget);
-    if (chatChannel === 'driver' && driverTarget) void loadThread(driverTarget);
+    const target = chatChannel === 'pharma' ? pharmaTarget : driverTarget;
+    if (!target) return;
+    void loadThread(target);
+    const intervalId = window.setInterval(() => {
+      void loadThread(target);
+    }, 10_000);
+    return () => window.clearInterval(intervalId);
   }, [activeTab, chatChannel, pharmaTarget, driverTarget, loadThread]);
 
   const activeOrderStatusText = useMemo(() => {
@@ -134,11 +152,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
       case 2:
         return 'Picked up by rider';
       case 3:
-        if (activeOrder.confirmationRequestedAt && !activeOrder.confirmedAt) {
-          return deliveryConfirmationState(activeOrder.confirmationRequestedAt, activeOrder.confirmedAt, confirmationNow) === 'pending'
-            ? 'Rider is waiting for your confirmation'
-            : 'Rider confirmation request expired';
-        }
         return 'Rider in transit';
       case 4:
         if (activeOrder.confirmationMethod === 'app' && activeOrder.confirmedAt) {
@@ -149,18 +162,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
         }
         return 'Delivered · Completed';
     }
-  }, [activeOrder, confirmationNow]);
-
-  const handleConfirmDeliveryInApp = async () => {
-    if (!activeOrder || confirmSubmitting) return;
-    setConfirmSubmitting(true);
-    const confirmed = await confirmDeliveryByCustomer(activeOrder.id);
-    setConfirmSubmitting(false);
-    if (confirmed) {
-      setConfirmDialogOpen(false);
-      showToast('Delivery confirmed in app.');
-    }
-  };
+  }, [activeOrder]);
 
   const activeOrderIndex = activeOrder
     ? resetaOrders.findIndex((order) => order.id === activeOrder.id) + 1
@@ -186,12 +188,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             ? 'Rider Assigned'
             : 'Waiting for Rider'
     : 'No Delivery';
-
-  useEffect(() => {
-    if (activeOrder && !activeOrder.driverAssigned && chatChannel === 'driver') {
-      setChatChannel('pharma');
-    }
-  }, [activeOrder, chatChannel]);
 
   const formatPrice = (base: number) => {
     const finalPrice = seniorDiscount ? base * 0.8 : base;
@@ -397,13 +393,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                   {activeOrder.pickupPin}
                 </strong>
               </p>
-            )}
-            {activeOrder.deliveryStep === 3 && deliveryConfirmationState(activeOrder.confirmationRequestedAt, activeOrder.confirmedAt, confirmationNow) === 'pending' && (
-              <div className="rounded-md border border-primary/20 bg-surface-container-lowest p-gutter-md text-on-surface">
-                <p className="font-label text-label-md">Your rider is waiting for delivery confirmation.</p>
-                <p className="mt-gutter-xs font-body text-label-sm text-on-surface-variant">Confirm only after the order has been handed to you. You can also give the rider the PIN above.</p>
-                <button type="button" onClick={() => setConfirmDialogOpen(true)} className="mt-gutter-sm min-h-[48px] w-full rounded-md bg-primary px-gutter-md font-label text-label-lg text-on-primary">Confirm delivery</button>
-              </div>
             )}
           </section>
         )}
@@ -737,6 +726,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                       setDriverInput('');
                     }
                     setChatChannel('driver');
+                    void refreshOrders();
                   }}
                   aria-label={activeOrder
                     ? `Driver chat for order ${activeOrder.orderNumber}, ${activeOrder.patientName}`
@@ -1155,19 +1145,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
           className="absolute bottom-4 left-4 right-4 z-30 bg-inverse-surface text-inverse-on-surface px-gutter-lg py-gutter-md rounded-md font-label text-label-sm text-center shadow-lg"
         >
           {toastMsg}
-        </div>
-      )}
-      {confirmDialogOpen && activeOrder && (
-        <div role="dialog" aria-modal="true" aria-labelledby="confirm-delivery-title" className="fixed inset-0 z-50 grid place-items-center bg-on-surface/60 p-page-margin">
-          <section className="w-full max-w-md rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-xl">
-            <h2 id="confirm-delivery-title" className="font-headline text-headline-md text-on-surface">Confirm you received the order?</h2>
-            <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">This completes {displayOrderNumber(activeOrder.orderNumber)}. Confirm only if the rider has handed the medicine to you.</p>
-            {error && <p role="alert" className="mt-gutter-md rounded-md bg-error-container p-gutter-sm font-body text-label-sm text-on-error-container">{error}</p>}
-            <div className="mt-gutter-lg flex gap-gutter-sm">
-              <button type="button" disabled={confirmSubmitting} onClick={() => setConfirmDialogOpen(false)} className="min-h-[48px] flex-1 rounded-md border border-outline-variant font-label text-label-md text-on-surface disabled:opacity-60">Not yet</button>
-              <button type="button" disabled={confirmSubmitting} onClick={() => void handleConfirmDeliveryInApp()} className="min-h-[48px] flex-1 rounded-md bg-primary px-gutter-sm font-label text-label-md text-on-primary disabled:opacity-60">{confirmSubmitting ? 'Confirming…' : 'Yes, I received it'}</button>
-            </div>
-          </section>
         </div>
       )}
     </section>

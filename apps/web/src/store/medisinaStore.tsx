@@ -219,6 +219,33 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
+  const refreshOrders = useCallback(async () => {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    try {
+      const role = viewer.role;
+      const { orders } = await api<{ orders: OrderRow[] }>('/orders');
+      setState((prev) => ({
+        ...prev,
+        error: null,
+        resetaOrders: orders.map((order) => mappers.mapOrder(order, { includePin: role !== 'driver' })),
+        ...(role === 'driver'
+          ? {
+              driverQueue: mappers.mapDriverQueue(orders, viewer.id),
+              activeOrderId:
+                orders.find((order) =>
+                  order.id === prev.activeOrderId && order.driver_id === viewer.id && order.status === 'dispatched'
+                )?.id ??
+                orders.find((order) => order.driver_id === viewer.id && order.status === 'dispatched')?.id ??
+                '',
+            }
+          : {}),
+      }));
+    } catch (err) {
+      setState((prev) => ({ ...prev, error: messageOf(err) }));
+    }
+  }, []);
+
   const refreshDriverOrders = useCallback(async () => {
     const viewer = viewerRef.current;
     if (!viewer || viewer.role !== 'driver') return;
@@ -527,6 +554,7 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       }),
 
+    refreshOrders,
     refreshDriverOrders,
 
     acceptQueueTicket: async (ticketId) => {
