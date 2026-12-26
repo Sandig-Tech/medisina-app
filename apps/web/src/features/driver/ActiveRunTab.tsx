@@ -1,8 +1,17 @@
 import React from 'react';
-import type { ResetaOrder } from '../../store/medisinaStore';
+import type { DriverQueueTicket, ResetaOrder } from '../../store/medisinaStore';
+import { displayOrderNumber } from '../../store/mappers';
+
+const DELIVERY_STEP_DETAILS = [
+  'Go to the pickup botica and collect the order.',
+  'Head to the customer drop-off with the order.',
+  'At drop-off, ask the customer for their 4-digit delivery PIN.',
+  'Delivery confirmed with the customer’s PIN.',
+] as const;
 
 interface ActiveRunTabProps {
   activeOrder: ResetaOrder;
+  activeRuns: DriverQueueTicket[];
   stepLabel: string;
   advanceButtonLabel: string;
   deliveryPin: string;
@@ -11,15 +20,19 @@ interface ActiveRunTabProps {
   remainingLockSeconds: number;
   isPinRequestLocked: boolean;
   pinRequestRemainingSeconds: number;
+  remainingPinAttempts: number;
   onDeliveryPinChange: (value: string) => void;
   onConfirmDelivery: () => void;
   onAskCustomerForPin: () => void;
   onAdvanceStep: () => void;
   onOpenChat: () => void;
+  onSelectActiveRun: (orderId: string) => void;
+  onWithdrawRun: () => void;
 }
 
 export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
   activeOrder,
+  activeRuns,
   stepLabel,
   advanceButtonLabel,
   deliveryPin,
@@ -28,22 +41,59 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
   remainingLockSeconds,
   isPinRequestLocked,
   pinRequestRemainingSeconds,
+  remainingPinAttempts,
   onDeliveryPinChange,
   onConfirmDelivery,
   onAskCustomerForPin,
   onAdvanceStep,
   onOpenChat,
+  onSelectActiveRun,
+  onWithdrawRun,
 }) => (
   <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
     <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
       <div className="flex items-center justify-between gap-gutter-sm">
-        <span className="font-mono text-mono-sm text-primary tabular-nums">
-          ORDER {activeOrder.orderNumber}
+        <span title={activeOrder.orderNumber} className="font-mono text-mono-sm text-primary tabular-nums">
+          ORDER {displayOrderNumber(activeOrder.orderNumber)}
         </span>
         <span className="font-label text-label-sm text-secondary whitespace-nowrap">
           {stepLabel}
         </span>
       </div>
+      {activeRuns.length > 1 && (
+        <div className="flex flex-col gap-gutter-xs">
+          <p className="font-label text-label-sm text-on-surface-variant">
+            Active runs ({activeRuns.length})
+          </p>
+          <div
+            role="group"
+            aria-label="Select active run"
+            className="flex gap-gutter-xs overflow-x-auto pb-gutter-xs"
+          >
+            {activeRuns.map((run) => (
+              <button
+                key={run.id}
+                type="button"
+                aria-pressed={run.id === activeOrder.id}
+                title={run.orderNumber}
+                onClick={() => onSelectActiveRun(run.id)}
+                className={`min-h-[44px] shrink-0 rounded-md border px-gutter-sm text-left transition-colors ${
+                  run.id === activeOrder.id
+                    ? 'border-primary bg-primary text-on-primary'
+                    : 'border-outline-variant bg-surface-container-low text-on-surface'
+                }`}
+              >
+                <span className="block font-label text-label-sm">
+                  {displayOrderNumber(run.orderNumber.replace(/^Order\s+/i, ''))}
+                </span>
+                <span className="block max-w-40 truncate font-body text-label-sm">
+                  {run.patientName}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-4 gap-gutter-xs">
         {[1, 2, 3, 4].map((step) => (
           <div
@@ -56,14 +106,17 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
           />
         ))}
       </div>
+      <p className="font-body text-label-sm text-on-surface-variant">
+        {DELIVERY_STEP_DETAILS[activeOrder.deliveryStep - 1]}
+      </p>
     </div>
 
     <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
       <div className="flex flex-col gap-gutter-md">
-        <div className="flex items-start justify-between gap-gutter-sm">
+        <div className="flex items-center justify-between gap-gutter-sm">
           <div className="min-w-0">
             <span className="font-label text-label-sm text-on-surface-variant">
-              Pickup Botica
+              Pickup location
             </span>
             <h3 className="font-headline text-title-md text-on-surface">
               {activeOrder.boticaName}
@@ -72,12 +125,25 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
               {activeOrder.boticaAddress} · {activeOrder.medSummary}
             </p>
           </div>
+          {activeOrder.deliveryStep === 1 && (
+            <button
+              type="button"
+              onClick={onWithdrawRun}
+              aria-label="Withdraw this run"
+              title="Withdraw this run"
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-error/30 bg-error-container/50 text-error transition-colors hover:bg-error-container"
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                assignment_return
+              </span>
+            </button>
+          )}
         </div>
 
         <div className="border-t border-outline-variant pt-gutter-md flex items-start justify-between gap-gutter-sm">
           <div className="min-w-0">
             <span className="font-label text-label-sm text-on-surface-variant">
-              Drop-off Patient
+              Delivery recipient
             </span>
             <h4 className="font-headline text-title-md text-on-surface">
               {activeOrder.patientName}
@@ -87,7 +153,7 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
             </p>
           </div>
           <div className="text-right shrink-0">
-            <span className="font-mono text-mono-md text-primary tabular-nums">
+            <span className="money-amount text-mono-md text-primary">
               ₱{activeOrder.totalPrice.toFixed(2)}
             </span>
             <p className="font-body text-label-sm text-on-surface-variant">
@@ -105,7 +171,7 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
           <span className="material-symbols-outlined" aria-hidden="true">map</span>
           Open route in Google Maps
         </a>
-        <p className="font-body text-label-sm text-on-surface-variant">Route link uses the saved demo addresses. Live rider location is not shared.</p>
+        <p className="font-body text-label-sm text-on-surface-variant">Route link uses the saved delivery address. Live rider location is not shared.</p>
       </div>
 
       <footer className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
@@ -123,29 +189,39 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
                 type="text"
                 inputMode="numeric"
                 maxLength={4}
+                autoComplete="off"
+                aria-label="Enter the customer’s 4-digit delivery PIN"
                 value={deliveryPin}
                 disabled={isPinLocked}
                 onChange={(event) =>
                   onDeliveryPinChange(event.target.value.replace(/\D/g, '').slice(0, 4))
                 }
-                aria-describedby={
-                  pinError?.orderId === activeOrder.id
-                    ? 'delivery-pin-error'
-                    : undefined
-                }
-                className="min-h-[48px] w-full px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface disabled:opacity-65"
+                aria-describedby={[
+                  'delivery-pin-attempts',
+                  pinError?.orderId === activeOrder.id ? 'delivery-pin-error' : undefined,
+                  isPinLocked ? 'delivery-pin-lockout' : undefined,
+                ].filter(Boolean).join(' ')}
+                className="min-h-[48px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm text-center font-mono text-mono-md tabular-nums tracking-[0.35em] text-on-surface disabled:opacity-65"
               />
               <button
                 type="button"
-                disabled={isPinRequestLocked}
-                onClick={onAskCustomerForPin}
-                className="min-h-[48px] w-full rounded-md bg-surface-container-lowest border border-outline-variant text-primary font-label text-label-sm hover:bg-surface-container-low disabled:opacity-65 transition-colors"
+                disabled={isPinLocked}
+                onClick={onConfirmDelivery}
+                className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-65 transition-colors duration-state-change ease-state-change"
               >
-                {isPinRequestLocked
-                  ? `Request sent (${pinRequestRemainingSeconds}s)`
-                  : 'Ask customer for PIN'}
+                Complete Delivery
               </button>
             </div>
+            <p
+              id="delivery-pin-attempts"
+              className={`font-body text-label-sm ${
+                remainingPinAttempts <= 2 ? 'text-error' : 'text-on-surface-variant'
+              }`}
+            >
+              {remainingPinAttempts === 1
+                ? '1 attempt remaining'
+                : `${remainingPinAttempts} attempts remaining`}
+            </p>
             {pinError?.orderId === activeOrder.id && (
               <p
                 id="delivery-pin-error"
@@ -156,17 +232,19 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
               </p>
             )}
             {isPinLocked && (
-              <p role="status" className="font-body text-label-sm text-error">
+              <p id="delivery-pin-lockout" role="status" className="font-body text-label-sm text-error">
                 Too many failed attempts. Try again in {remainingLockSeconds} seconds.
               </p>
             )}
             <button
               type="button"
-              disabled={isPinLocked}
-              onClick={onConfirmDelivery}
-              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-65 transition-colors duration-state-change ease-state-change"
+              disabled={isPinRequestLocked}
+              onClick={onAskCustomerForPin}
+              className="min-h-[48px] w-full rounded-md border border-outline-variant bg-surface-container-lowest text-primary font-label text-label-lg hover:bg-surface-container-low disabled:opacity-65 transition-colors"
             >
-              Complete Delivery
+              {isPinRequestLocked
+                ? `Request sent (${pinRequestRemainingSeconds}s)`
+                : 'Ask customer for PIN'}
             </button>
           </>
         ) : (

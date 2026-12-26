@@ -3,63 +3,55 @@ type: object
 cluster: runtime
 universe: live
 review: inspected
-reviewed-on: 2026-12-21
-revision: 0b35b0f+uncommitted
+reviewed-on: 2026-12-26
+revision: 2026-12-26-driver-tabs-actions
 entity: apps/web/src
-implementation: Role-specific PWA on localStorage demo data with same-origin BroadcastChannel snapshots. Live mode (Supabase env vars set) adds real sign-in, register, and role from /api/me; no other web-to-API calls. Not exercised in a browser against a live project.
+implementation: Customer, pharmacist, and driver PWAs load and mutate business data through the Hono API after authenticated sign-in. A local authenticated customer session loaded successfully against the configured Supabase project; driver workflows and production deployment were not smoke-tested.
 ---
 
 # Web PWA
 
-The customer, pharmacist, and driver interfaces are separate feature slices composed by the React PWA shell in `apps/web`.
-
-## Why this shape
-
-Role slices keep workflows distinct while a shared shell handles sign-in, mobile presentation, and common PWA behavior. One build has two modes ([ADR-0009](../../adr/0009-demo-and-live-modes.md)): demo (role chooser) and live (Supabase sign-in). The data store is still a local demo boundary in both, not a backend adapter.
+The customer, pharmacist, and driver interfaces are separate feature slices inside one React PWA. The client keeps fetched data in memory for rendering and sends mutations to the API. It does not persist a second copy.
 
 ## Shape
 
-- `src/App.tsx` wraps the app in `AuthProvider`, then shows the login screen, a loading or error screen, or one role workspace. In live mode the role comes from the server profile; in demo mode from the chooser (`apps/web/src/App.tsx:36-37`). Admin accounts get a "no admin workspace" screen (`:63`); pharmacists with an unlinked or unverified botica, and customers with a pending role request, see a banner (`:75-86`). The tab title is `<Role> | Medisina` (`:42`).
-- `src/auth/AuthProvider.tsx` owns the session: it subscribes to Supabase auth events, loads the profile from `GET /api/me`, and exposes `signIn`, `signUp`, `signOut`, `retry` (`apps/web/src/auth/AuthProvider.tsx:48-126`). The profile type is a local copy of the `/api/me` response (`:8`).
-- `src/features/shared/DemoLogin.tsx` is the login screen for both modes. Demo mode shows the role chips with public placeholders. Live mode shows email/password sign-in and a register view with an Account type dropdown; pharmacist and driver are requests, not roles ([ADR-0006](../../adr/0006-role-requests-approved-by-staff.md)) (`apps/web/src/features/shared/DemoLogin.tsx:13-31`, `:119`).
-- `src/lib/supabase.ts` creates the browser client when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set (`isLive`), with an optional per-tab session (`apps/web/src/lib/supabase.ts:16-21`). `src/lib/api.ts` is the API client that attaches the session token (`apps/web/src/lib/api.ts:23`). In local dev Vite proxies `/api` to the API (`apps/web/vite.config.ts:117`).
-- Role UI lives in `src/features/{customer,pharmacist,driver,shared}/`.
-- Customer navigation is Home, Medicines, Reminders, Chats, Profile. Pharmacist navigation is Orders, Inventory, Sales, Profile. Driver navigation is Queue, Active trip, Chats, Profile.
-- `src/store/medisinaStore.tsx` persists demo state in `localStorage` and starts a same-origin sync transport.
-- `src/store/sync/` validates and broadcasts full state snapshots between same-origin tabs. This is a best-effort local convenience, not server synchronization or a conflict-safe shared store.
-- `src/store/domain/orders.ts` requires pharmacist verification before dispatch progression and a matching delivery PIN at completion; `src/store/domain/orders.test.ts` checks these behaviors.
-- PR [#7](https://github.com/Sandig-Tech/medisina-app/pull/7) is included in the base history (`42850b6`). The driver asks for a PIN through local chat, applies a 30-second request cooldown, and applies a 30-second UI lockout after five failed attempts. Attempt and cooldown timers live in React state, so reload clears them. They are not security controls.
-- The `pickupPin` comparison is local client-side demo logic. There is no server-side driver authorization or delivery verification route.
-- Customer orders, profile, reminders, chats, inventory, and receipts remain local demo data. Prescription selection stores a filename only; reminders do not schedule alarms.
-- Driver route controls open directions from demo addresses; the app does not share device location.
-- The PWA/service-worker setup is in `apps/web/vite.config.ts:6,13-18`.
-- The only API call is `GET /api/me` from `AuthProvider`. The store has no `fetch`/API adapter, so a live login still shows local demo data; do not infer data connectivity from the existing Hono routes.
+- `src/App.tsx` wraps the app in `AuthProvider` and `MedisinaProvider`. Without Supabase configuration it shows setup instructions and does not open a role workspace.
+- `src/auth/AuthProvider.tsx` owns Supabase sessions and loads the server profile from `GET /api/me`. The API supplies the active role and pharmacy.
+- `src/lib/api.ts` attaches the session token to API calls, supports cancellation for stale search requests, uploads image files, and resolves private storage paths to signed URLs.
+- `src/store/medisinaStore.tsx` loads stock, pings, orders, and reminders through the API. Actions call API routes and update in-memory state. `refresh()` reloads lists without reloading `/me`.
+- `src/store/mappers.ts` converts database rows to display types and maps order or ping IDs to chat thread keys and query parameters.
+- `src/features/shared/SignedImage.tsx` resolves private image paths through the API.
+- `src/store/fixtures.ts` contains synthetic records only for unit tests. Production UI state and a new database start empty.
+- Customer and pharmacist stock searches call `GET /api/stock?q=...` after a debounce. The API scopes pharmacist results to the linked verified botica. Drivers do not request stock.
+- Drivers can select accepted runs without leaving the queue; Start Active Run opens that selected delivery in Active trip. Active trip and driver chat use compact order/patient tabs to switch among runs and their server-backed threads. Drivers can withdraw before pickup with a reason, and chat can return to the matching run. Customer Driver Chat shows order/patient tabs for assigned deliveries and loads the selected order's server-backed thread.
+- The customer order strip keeps the order/patient selector compact; status, medicine, and delivery PIN follow the selected order. Order references are shortened for display, while the full server value remains intact.
+- Driver PIN requests use delivery-specific wording, and the delivery view shows remaining PIN attempts before lockout. Complete Delivery remains the primary action and Ask customer for PIN remains a secondary action. Driver and customer order chats remain separated by order and use server-backed data.
+- The API is unavailable or not configured: lists stay empty and each role workspace shows an error with Retry. Offline mutations fail visibly and are not queued.
+- The app has no `localStorage` business-data persistence or `BroadcastChannel` sync. Tabs and devices see changes after refresh.
+- Customer, pharmacist, and driver role screens live in `src/features/{customer,pharmacist,driver}/`. Shared UI lives in `src/features/shared/`.
 
 ## Connected to
 
-- **owns:** role presentation, client-side demo state and same-origin tab sync, install/offline UI.
-- **owned-by:** product requirements in `Medisina concept note.md` and shared payload shapes in `packages/shared`.
-- **joins:** `api.md` for `/api/me` today and for each area once it is integrated; Supabase Auth for sessions.
-- **looks-like-but-is-not:** demo role selection is not authentication. In live mode the sign-in is real but the screens still show local demo data; role views are not separate deployed apps.
-
-## If you change this
-
-- **Hits:** role navigation, sign-in and role gating, local sync, verification/PIN flow, PWA behavior, and the UI/sandbox tracker docs.
-- **Does not hit:** server persistence or authorization unless an API call path is added and verified.
+- **owns:** role presentation, in-memory API response state, request status, install and offline UI.
+- **owned-by:** roles from `GET /api/me`, records from the API, and payloads from `packages/shared`.
+- **joins:** [`api.md`](./api.md), [`supabase-data.md`](./supabase-data.md), and [ADR-0010](../../adr/0010-api-single-store.md).
+- **looks-like-but-is-not:** a setup screen is not a role session, and in-memory render state is not a second persistent store.
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| Customer / pharmacist / driver | Reads and updates local demo state; the customer view identifies actions that do not reach services |
-| Same-origin browser tabs | Share best-effort local snapshots through BroadcastChannel |
-| Separate devices / browser profiles | No shared state |
-| `apps/api` | Called for `/api/me` after sign-in; not called by the store |
-| Supabase Auth | Browser signs in and registers directly (anon key) |
-| Service worker | Caches the PWA shell; reminder scheduling is not implemented |
+| Customer, pharmacist, and driver PWAs | Read and write through authenticated API routes |
+| Missing Supabase configuration | Shows setup instructions and no role workspace |
+| Separate tabs and devices | Share persisted state through the API and see updates after refresh |
+| Service worker | Caches the PWA shell; it does not queue writes or schedule reminders |
+
+## If you change this
+
+Follow contract, migration, API, web, and verification order. Update the owning map cards, workflow, API references, and tracker. Keep the `useMedisina()` interface stable where practical.
 
 ## See
 
-- Source: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`apps/web/src/auth/AuthProvider.tsx`](../../../apps/web/src/auth/AuthProvider.tsx), [`apps/web/src/features/shared/DemoLogin.tsx`](../../../apps/web/src/features/shared/DemoLogin.tsx), [`apps/web/src/lib/`](../../../apps/web/src/lib/), [`apps/web/src/features/driver/DriverPWA.tsx`](../../../apps/web/src/features/driver/DriverPWA.tsx), [`apps/web/src/features/driver/constants.ts`](../../../apps/web/src/features/driver/constants.ts), [`apps/web/src/store/domain/orders.ts`](../../../apps/web/src/store/domain/orders.ts), [`apps/web/src/store/medisinaStore.tsx`](../../../apps/web/src/store/medisinaStore.tsx), [`apps/web/vite.config.ts`](../../../apps/web/vite.config.ts)
+- Source: [`apps/web/src/App.tsx`](../../../apps/web/src/App.tsx), [`apps/web/src/auth/AuthProvider.tsx`](../../../apps/web/src/auth/AuthProvider.tsx), [`apps/web/src/store/medisinaStore.tsx`](../../../apps/web/src/store/medisinaStore.tsx), [`apps/web/src/store/mappers.ts`](../../../apps/web/src/store/mappers.ts)
 - Status: [`Project Tracker.md`](../../../Project%20Tracker.md)
-- Planned UI: [`uiplan.md`](../../../uiplan.md), [`sandbox-demo.md`](../../sandbox-demo.md)
+- Data boundary: [ADR-0010](../../adr/0010-api-single-store.md)

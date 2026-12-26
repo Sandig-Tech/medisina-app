@@ -10,6 +10,7 @@ Debugging the live backend meant guessing: a failed Supabase call, a missing `us
 - A small dependency-free logger (`apps/api/src/lib/logger.ts`) with levels `error`, `warn`, `info` (default), `verbose`, `debug`, set by the `LOG_LEVEL` environment variable. What each level adds is documented in the header of `logger.ts` and in `apps/api/.env.example`.
 - Every request gets an id (`x-request-id` header, reused if the caller sends one). `AsyncLocalStorage` puts it on every log line the request causes, including database calls.
 - The Supabase client's `fetch` is wrapped so each database and auth call is logged: path, status, and duration at `verbose`; filters and request bodies at `debug`; failures at `warn` or `error` at any level.
+- API request logs redact query values for `q`, `search`, `medicine`, and `path`. Search terms can reveal health interests.
 - Credentials, tokens, passwords, API keys, and PINs are masked by key name; long strings are truncated.
 
 ## Why

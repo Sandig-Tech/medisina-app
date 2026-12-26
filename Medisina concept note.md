@@ -17,7 +17,7 @@ It solves two problems:
 
 It solves them with: **real-time stock checks, pre-ordering, "Picture-to-Stock" inventory entry, role-separated Pharmacist/Driver/Customer chat boxes, and offline pill reminders** — on a thin-API + Supabase backend.
 
-**Current state:** Phase 1 UI prototype is running (three role PWAs, demo data). The monorepo, shared contract, API scaffold, and SQL schema are now in place; the API is not yet wired to a live Supabase project, and the web store still runs on demo/local state. **See [`Project Tracker.md`](./Project%20Tracker.md) for the exact gap list.**
+**Current state:** Phase 1 UI prototype is running (three role PWAs). The monorepo, shared contract, API scaffold, and SQL schema are in place; the web store now reads and writes only through the API (no local demo state), but the API has not yet been run against a live Supabase project. **See [`Project Tracker.md`](./Project%20Tracker.md) for the exact gap list.**
 
 **Funding context:** "Track A" grant funds Phase 1 validation and prototype execution (₱500,000 ceiling, 6 months), establishing the foundation for barangay hospitals (Phase 2), major hospitals (Phase 3), and expansion beyond Bukidnon (Phase 4).
 
@@ -195,7 +195,7 @@ Medisina/
 │   │       │   ├── pharmacist/  ← Picture-to-Stock, pings, reseta & chat
 │   │       │   ├── driver/      ← delivery queue, active run, driver chat
 │   │       │   └── shared/      ← OfflineIndicator, PWAInstallButton
-│   │       ├── store/           ← domain-split demo state (API-swappable)
+│   │       ├── store/           ← API-backed state (mappers + provider)
 │   │       └── hooks/           ← useOnlineStatus, usePWAInstall
 │   └── api/                     ← Hono thin API
 │       └── src/
@@ -219,7 +219,7 @@ Medisina/
 ### Code conventions
 - **Contract-first:** change `packages/shared` zod schema → TS flags every affected call site.
 - **Feature-sliced web:** code lives in `features/<role>/`; no cross-feature imports; shared UI in `features/shared/`.
-- **State:** `useMedisina()` surface stays stable while its body migrates from localStorage to API calls (domain split: stock, order, chat, reminder).
+- **State:** `useMedisina()` surface stays stable; its body is already API-backed (lists via `refresh()`, mutations as API calls, rows converted in `store/mappers.ts` — see ADR-0010).
 - **Styling:** Tailwind v4 with M3 design tokens (`text-primary`, `bg-surface-container-low`, `font-label`, `px-gutter-lg`, `duration-state-change`). No raw colors.
 - **Icons:** Material Symbols (`<span className="material-symbols-outlined">icon_name</span>`).
 - **Run:** `npm install` at root → `npm run dev:web` (:3000), `npm run dev:api` (:8787). Lint: `npm run lint`.

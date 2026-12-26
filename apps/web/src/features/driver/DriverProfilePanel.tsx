@@ -1,9 +1,17 @@
 import React from 'react';
-import type { ResetaOrder } from '../../store/medisinaStore';
-import { DRIVER_NAME } from './constants';
+import type { DriverQueueTicket, ResetaOrder } from '../../store/medisinaStore';
 
-export const DriverProfilePanel: React.FC<{ orders: ResetaOrder[]; onLogout: () => void }> = ({ orders, onLogout }) => {
+export const DriverProfilePanel: React.FC<{
+  name: string;
+  orders: ResetaOrder[];
+  activeRuns: DriverQueueTicket[];
+  onLogout: () => void;
+}> = ({ name, orders, activeRuns, onLogout }) => {
   const completed = orders.filter((order) => order.deliveryStep === 4 && order.rxStatus === 'verified');
+  const activeIds = new Set(activeRuns.map((run) => run.id));
+  const cashToCollect = orders
+    .filter((order) => activeIds.has(order.id) && /cash|cod/i.test(order.paymentNote))
+    .reduce((sum, order) => sum + order.totalPrice, 0);
 
   return (
     <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
@@ -13,24 +21,74 @@ export const DriverProfilePanel: React.FC<{ orders: ResetaOrder[]; onLogout: () 
             <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">two_wheeler</span>
           </div>
           <div>
-            <h2 className="font-headline text-headline-md text-on-surface">{DRIVER_NAME}</h2>
-            <p className="font-body text-label-sm text-on-surface-variant">Driver demo profile</p>
+            <h2 className="font-headline text-headline-md text-on-surface">{name}</h2>
+            <p className="font-body text-label-sm text-on-surface-variant">Rider account</p>
           </div>
         </div>
-        <dl className="mt-gutter-lg space-y-gutter-md border-t border-outline-variant pt-gutter-md font-body text-body-md">
-          <div className="flex justify-between gap-gutter-md"><dt className="text-on-surface-variant">Service area</dt><dd>Sayre Highway</dd></div>
-          <div className="flex justify-between gap-gutter-md"><dt className="text-on-surface-variant">Completed demo deliveries</dt><dd>{completed.length}</dd></div>
+        <dl className="mt-gutter-lg grid grid-cols-2 gap-gutter-sm border-t border-outline-variant pt-gutter-md font-body text-body-md">
+          <div className="rounded-md bg-surface-container-low p-gutter-md">
+            <dt className="font-label text-label-sm text-on-surface-variant">Active runs</dt>
+            <dd className="mt-gutter-xs font-headline text-headline-md text-on-surface tabular-nums">
+              {activeRuns.length}
+            </dd>
+          </div>
+          <div className="rounded-md bg-surface-container-low p-gutter-md">
+            <dt className="font-label text-label-sm text-on-surface-variant">Cash to collect</dt>
+            <dd className="mt-gutter-xs money-amount text-title-md text-primary">
+              ₱{cashToCollect.toFixed(2)}
+            </dd>
+            <p className="mt-gutter-xs font-body text-label-sm text-on-surface-variant">
+              Active COD orders
+            </p>
+          </div>
+          <div className="col-span-2 flex justify-between gap-gutter-md px-gutter-xs pt-gutter-xs">
+            <dt className="text-on-surface-variant">Completed deliveries</dt>
+            <dd className="text-on-surface tabular-nums">{completed.length}</dd>
+          </div>
         </dl>
       </section>
       <section className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md">
-        <h3 className="font-headline text-title-md text-on-surface">Delivery history</h3>
+        <header className="flex items-start justify-between gap-gutter-sm">
+          <div>
+            <h3 className="font-headline text-title-md text-on-surface">Delivery history</h3>
+            <p className="mt-gutter-xs font-body text-label-sm text-on-surface-variant">
+              Completed deliveries on your account
+            </p>
+          </div>
+          <span className="shrink-0 rounded-DEFAULT bg-secondary-container px-gutter-sm py-gutter-xs font-label text-label-sm text-on-secondary-container">
+            Live data
+          </span>
+        </header>
         {completed.length === 0 ? (
-          <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">Completed deliveries will appear here.</p>
-        ) : completed.map((order) => (
-          <p key={order.id} className="mt-gutter-sm border-t border-outline-variant pt-gutter-sm font-body text-body-md text-on-surface">{order.orderNumber} · {order.patientName} · PIN verified</p>
-        ))}
+          <p className="mt-gutter-md rounded-md bg-surface-container-low p-gutter-md font-body text-body-md text-on-surface-variant">
+            Completed deliveries will appear here.
+          </p>
+        ) : (
+          <ul className="mt-gutter-md flex flex-col gap-gutter-sm">
+            {completed.map((order) => (
+              <li key={order.id} className="rounded-md border border-outline-variant p-gutter-md">
+                <div className="flex items-start justify-between gap-gutter-sm">
+                  <div className="min-w-0">
+                    <h4 className="font-headline text-title-md text-on-surface">{order.orderNumber}</h4>
+                    <p className="mt-gutter-xs font-body text-body-md text-on-surface">{order.patientName}</p>
+                    <p className="font-body text-label-sm text-on-surface-variant">{order.dropoffAddress}</p>
+                  </div>
+                  <span className="shrink-0 rounded-DEFAULT bg-success-container px-gutter-sm py-gutter-xs font-label text-label-sm text-on-success-container">
+                    PIN verified
+                  </span>
+                </div>
+                <div className="mt-gutter-sm flex items-center justify-between gap-gutter-sm border-t border-outline-variant pt-gutter-sm">
+                  <span className="font-body text-label-sm text-on-surface-variant">{order.shortMed}</span>
+                  <span className="money-amount text-mono-sm text-primary">
+                    ₱{order.totalPrice.toFixed(2)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
-      <p className="rounded-md bg-warning-container p-gutter-md font-body text-label-sm text-on-warning-container">This profile and delivery history use local demo data. Location tracking is not enabled.</p>
+      <p className="rounded-md bg-warning-container p-gutter-md font-body text-label-sm text-on-warning-container">Delivery history comes from your account. Location tracking is not enabled.</p>
       <button type="button" onClick={onLogout} className="min-h-[48px] rounded-md border border-outline-variant font-label text-label-lg text-on-surface">Sign out</button>
     </div>
   );

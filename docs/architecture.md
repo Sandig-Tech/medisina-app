@@ -2,7 +2,7 @@
 
 Target design for the whole application, optimized so any agent can understand the system from this one file.
 
-> This document describes the intended boundaries and request flow. For what is actually wired today, use [`docs/system-map/AGENTS.md`](./system-map/AGENTS.md) and [`Project Tracker.md`](../Project%20Tracker.md), then inspect the source. In particular, the web store is still local/demo state. Sign-in against Supabase is wired but has not been run against a provisioned project.
+> This document describes the intended boundaries and request flow. For what is wired today, use [`docs/system-map/AGENTS.md`](./system-map/AGENTS.md) and [`Project Tracker.md`](../Project%20Tracker.md), then inspect the source. The web store now uses the API as its only data path. Live Supabase behavior has not been verified against a provisioned project.
 
 ## 1. High-level diagram
 
@@ -59,13 +59,13 @@ flowchart LR
 7.                → ownership check (isPharmacyStaff)       ← service role bypasses RLS
 8.                → Supabase upsert → returns row
 9.                → c.set('auditRecordId', row.id)          ← who/what/when
-10. web           → updates local store → UI shows "Confirmed just now"
+10. web           → maps the response into in-memory view state → UI shows the saved stock
 ```
 
 ## 4. Web layout (`apps/web/src`)
 
 ```
-App.tsx                    shell: login → role workspace (role from /api/me in live mode)
+App.tsx                    shell: setup/sign-in → role workspace (role from /api/me)
 auth/                      AuthProvider: Supabase session, profile, sign in/up/out
 lib/                       supabase.ts (browser client), api.ts (API client with session token)
 index.css                  M3 design tokens (Tailwind v4)
@@ -73,17 +73,17 @@ features/
   customer/                search, stock list, pre-order, reminders, chats
   pharmacist/              Picture-to-Stock, pings, reseta & chat tabs
   driver/                  delivery queue, active run, driver chat
-  shared/                  DemoLogin (login + register), OfflineIndicator, PWAInstallButton
+  shared/                  SignIn (login + register), OfflineIndicator, PWAInstallButton
 hooks/                     useOnlineStatus, usePWAInstall
-store/                     demo state — domain-split & API-swappable
-                             types · seedData · medisinaStore · domain/*
+store/                     API-backed business data and in-memory view state
+                             types · initialState · mappers · medisinaStore
 ```
 
-**Current-state note:** the app has two modes ([ADR-0009](./adr/0009-demo-and-live-modes.md)). With the Supabase env vars set it signs users in for real; the data underneath is still the demo store. The store is already **domain-split** — `store/types.ts`, `store/seedData.ts`, `store/medisinaStore.tsx` (thin provider) and pure transitions in `store/domain/{stock,orders,reminders,chat}.ts`. It still persists to localStorage. The migration path is: keep the `useMedisina()` surface identical, swap each `domain/*` body's localStorage write for an API call — components don't change. Tracked in `Project Tracker.md` (B8).
+**Current-state note:** Supabase environment variables enable sign-in; without them, the app shows setup instructions and does not open a role workspace ([ADR-0009](./adr/0009-demo-and-live-modes.md)). The role comes from `GET /api/me`. `store/initialState.ts` starts with empty lists, `store/mappers.ts` converts API rows, and `store/medisinaStore.tsx` loads and mutates data through API routes. It keeps fetched data in memory for rendering only. There is no business-data `localStorage` persistence, cross-tab sync, or offline write queue ([ADR-0010](./adr/0010-api-single-store.md)). Synthetic records exist only in unit-test fixtures.
 
 ## 5. Data model
 
-9 tables — full DDL + RLS in `supabase/migrations/0001_init.sql`, extended by `0002_auth_link.sql` (auth trigger), `0003_api_routes.sql` (columns the routes need, including `users.pharmacy_id`) and `0004_requested_role.sql` (role requests). The Zod package mirrors 8 core records plus route payloads in `packages/shared/src/schemas.ts`:
+Nine core tables — full DDL and RLS in `supabase/migrations/0001_init.sql`, extended by `0002_auth_link.sql` (auth trigger), `0003_api_routes.sql` (API columns), `0004_requested_role.sql` (role requests), `0005_backend_storage.sql` (chat threads, declines, profile fields, and private uploads), `0006_driver_run_withdrawals.sql` (a tenth table for withdrawal reason history and atomic driver actions), and `0007_stock_reservation.sql` (atomic stock reservation, rejection restock, delta adjustment, and publication functions). The Zod package mirrors core records and route payloads in `packages/shared/src/schemas.ts`:
 
 `users`, `pharmacies`, `medicines`, `store_inventory`, `stock_pings`, `orders_reservations`, `chat_messages`, `medication_schedules`, `audit_logs`
 
@@ -114,9 +114,8 @@ store/                     demo state — domain-split & API-swappable
 
 | Env | Supabase | Notes |
 | :-- | :-- | :-- |
-| Local dev (demo) | not required | API boots, `/health` → `supabase: not_configured`; web runs demo mode |
-| Local dev (live) | real project | apply migrations 0001–0004, set `apps/api/.env` and `apps/web/.env`; Vite proxies `/api` to the API |
-| Staging | real project | same, with deployed API (`VITE_API_URL`) and web origins in the Supabase Redirect URLs |
-| Production | real project, Singapore region | + Web Push VAPID keys, SMS gateway creds; `LOG_LEVEL` no higher than `verbose` |
+| Local dev without backend | not required | API boots, `/api/health` reports `not_configured`; web app shows setup instructions and no role workspace |
+| Local dev with backend | real project | apply migrations `0001`–`0007`; register real accounts and have staff approve/link verified pharmacy accounts; set both `.env` files; Vite proxies `/api` to the API |
+| Staging and production | real project | deploy `apps/web` and `apps/api` as separate Vercel projects; set `VITE_API_URL` and `ALLOWED_ORIGINS` to the matching origins; keep service-role credentials in API environment only |
 
 Environment variables, setup steps, and troubleshooting are in [`workflows/run-the-app.md`](./workflows/run-the-app.md).

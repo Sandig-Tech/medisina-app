@@ -84,10 +84,11 @@ export const reminderRouter = new Hono()
 
     const patch =
       body.data.action === 'taken'
-        ? { status: 'taken', snoozed_until: null }
+        ? { status: 'taken', snoozed_until: null, taken_at: new Date().toISOString() }
         : {
             status: 'snoozed',
             snoozed_until: new Date(Date.now() + (body.data.snooze_minutes ?? 10) * 60_000).toISOString(),
+            taken_at: null,
           };
 
     const sb = requireSupabase();

@@ -4,7 +4,7 @@ Web-based healthcare access platform (PWA) for the Sayre Highway corridor in Buk
 
 **Product goal:** reduce fragmented medicine stock visibility ("pharmacy hopping") and post-purchase dosing confusion through real-time stock checks, pre-ordering, Picture-to-Stock inventory entry, role-separated chats, and offline pill reminders.
 
-**Current build:** the web PWA's data still runs on demo/local state. The Hono API and SQL migrations are checked in, and the web can sign users in through Supabase (live mode), but no screen reads or writes real data yet and a live project has not been confirmed against the API. Use the tracker and system map for as-built status.
+**Current build:** the web PWA reads and writes only through the Hono API ([ADR-0010](./docs/adr/0010-api-single-store.md)) — there is no local demo state and no client seed data. The API and SQL migrations are checked in, and the web can sign users in through Supabase (live mode), but a live project has not been provisioned yet, so end-to-end behavior is unverified. Use the tracker and system map for as-built status.
 
 ## Structure
 
@@ -31,13 +31,13 @@ npm run dev:api      # → :8787 (boots without Supabase; /health reports state;
 npm run lint         # tsc across workspaces — run before finishing
 ```
 
-The web app runs in demo mode out of the box. For live mode (real sign-in), create a Supabase project, apply `supabase/migrations/` in order, and set the env files for the API (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, optional `LOG_LEVEL`) and the web (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Step-by-step setup, test accounts, and troubleshooting are in [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md).
+The app requires an authenticated Supabase account to open a role workspace. Without Supabase configuration, it shows setup instructions. To run it with real data, create a Supabase project, apply `supabase/migrations/` in order (`0001`–`0005`), and configure the API (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`, optional `LOG_LEVEL`) and web (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) environment files. The app creates no sample records. See [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md) for setup, an authenticated walkthrough, deployment notes, and troubleshooting.
 
 ## Docs
 
 - [Architecture](./docs/architecture.md) — system design, diagrams, request lifecycle
 - [Glossary](./docs/glossary.md) — domain terms (*botica*, *reseta*, PNDF, …)
-- [ADRs](./docs/adr/) — why the system is shaped this way (auth, role requests, API ownership rules, logging, demo/live modes: 0005–0009)
+- [ADRs](./docs/adr/) — why the system is shaped this way (auth, role requests, API ownership rules, logging, demo/live modes, API as the single store: 0005–0010)
 - [Workflows](./docs/workflows/) — how to run (demo and live mode) and how to add a feature
 - [Agent context](./CONTEXT.md) — task-based reading routes for different AI tools
 - [1.2 Pharmacist Interface REST API Specification](./docs/pharmacist-api-spec.md) — language-agnostic REST contract & attributes

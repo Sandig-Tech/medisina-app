@@ -1,6 +1,6 @@
 ﻿import React, { useState } from 'react';
 import { ChatMessage } from '../../../store/medisinaStore';
-import { CHAT_QUICK_REPLIES } from '../constants';
+import { CHAT_QUICK_REPLIES } from '../formConstants';
 import { ActiveCustomerChat } from '../types';
 
 interface CustomerChatModalProps {
@@ -10,7 +10,7 @@ interface CustomerChatModalProps {
   onClose: () => void;
 }
 
-/** Accessible per-customer chat modal scoped by unique CUST-XXXX identifier. */
+/** Accessible per-customer chat modal scoped to the active conversation thread. */
 export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
   customer,
   messages,
@@ -44,9 +44,6 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
               <h3 className="font-headline text-headline-md text-on-surface truncate">
                 {customer.customerName}
               </h3>
-              <span className="px-gutter-xs py-0.5 rounded-sm bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant">
-                {customer.customerId}
-              </span>
             </div>
             <p className="font-body text-label-sm text-on-surface-variant truncate mt-0.5">
               {customer.contextLabel}
@@ -71,7 +68,7 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
             </p>
           ) : (
             messages.map((msg) => {
-              const isSelf = msg.sender === 'pharmacist';
+              const isSelf = msg.isSelf;
               return (
                 <div
                   key={msg.id}

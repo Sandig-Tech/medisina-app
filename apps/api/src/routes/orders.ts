@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import {
   AdvanceDeliveryRequest,
   CreateOrderRequest,
   OrderStatus,
   VerifyOrderRequest,
+  WithdrawDriverRunRequest,
 } from '@medisina/shared';
 import { requireAuth, requirePharmacy, requireRole } from '../middleware/auth';
 import { requireSupabase } from '../lib/supabase';
@@ -11,8 +13,8 @@ import { dbError, fail, readBody } from '../lib/http';
 import { isPharmacyStaff } from '../lib/access';
 import { log } from '../lib/logger';
 
-/** Delivery step that needs the pickup PIN (see AdvanceDeliveryRequest). */
-const PIN_STEP = 3;
+/** Delivery step that needs the customer's PIN — the door confirmation (see AdvanceDeliveryRequest). */
+const PIN_STEP = 4;
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCK_MS = 30_000;
 
@@ -27,8 +29,8 @@ function forDriver<T extends Record<string, unknown>>(row: T): Omit<T, 'pickup_p
  * pharmacist verification before dispatch — enforced here, not in the UI
  * (FDA Advisory 2019-154: online ordering is an extension of a licensed botica).
  *
- * Lifecycle: pending_verification -> verified -> dispatched (driver accepts,
- * step 2) -> step 3 (pickup, PIN) -> step 4 delivered.
+ * Lifecycle: pending_verification -> verified -> dispatched (driver accepts
+ * at step 1) -> step 2 (pickup) -> step 3 (in transit) -> step 4 (PIN handoff).
  */
 export const orderRouter = new Hono()
   .use('*', requireAuth)
@@ -44,7 +46,9 @@ export const orderRouter = new Hono()
 
     let query = sb
       .from('orders_reservations')
-      .select('*, pharmacies(name, address), users!user_id(name)')
+      .select(
+        '*, pharmacies(name, address), users!user_id(name), store_inventory(unit_price, medicines(generic_name, brand_name, dosage_strength, form))'
+      )
       .order('created_at', { ascending: false });
     if (status.success) query = query.eq('status', status.data);
 
@@ -57,7 +61,9 @@ export const orderRouter = new Hono()
         query = query.eq('pharmacy_id', auth.pharmacyId);
         break;
       case 'driver':
-        query = query.or(`and(status.eq.verified,driver_id.is.null),driver_id.eq.${auth.userId}`);
+        query = query
+          .or(`and(status.eq.verified,driver_id.is.null),driver_id.eq.${auth.userId}`)
+          .not('declined_driver_ids', 'cs', `{${auth.userId}}`);
         break;
       case 'admin':
         break;
@@ -78,47 +84,48 @@ export const orderRouter = new Hono()
     if (!body.ok) return body.res;
 
     const sb = requireSupabase();
-    const { data: item, error: itemErr } = await sb
-      .from('store_inventory')
-      .select('id, pharmacy_id, unit_price, stock_count')
-      .eq('id', body.data.inventory_id)
-      .maybeSingle();
-    if (itemErr) return dbError(c, itemErr.message);
-    if (!item) return fail(c, 404, 'NOT_FOUND', 'Stock item not found');
-    if (item.pharmacy_id !== body.data.pharmacy_id) {
-      return fail(c, 400, 'VALIDATION', 'pharmacy_id does not match this stock item');
-    }
-    if (body.data.quantity > (item.stock_count as number)) {
-      return fail(c, 409, 'INSUFFICIENT_STOCK', 'Not enough stock for that quantity');
-    }
+    const orderNumber = `#MDS-${randomUUID().replaceAll('-', '').toUpperCase()}`;
 
-    // 20% Senior/PWD is an estimate only — the pharmacist verifies eligibility.
-    const unit = Number(item.unit_price) * (body.data.senior_discount ? 0.8 : 1);
-    const total = Number((unit * body.data.quantity).toFixed(2));
-
-    const orderNumber = `#MDS-${Date.now().toString().slice(-5)}`;
-    const { data, error } = await sb
-      .from('orders_reservations')
-      .insert({
-        order_number: orderNumber,
-        user_id: auth.userId,
-        pharmacy_id: body.data.pharmacy_id,
-        inventory_id: body.data.inventory_id,
-        quantity: body.data.quantity,
-        senior_discount: body.data.senior_discount,
-        total_price: total,
-        rx_image_url: body.data.rx_image_url ?? null,
-        status: 'pending_verification',
-        delivery_step: 1,
-        pickup_pin: String(1000 + Math.floor(Math.random() * 9000)),
-      })
-      .select()
-      .single();
-
+    // create_order_with_stock locks the shelf row, re-checks availability, and
+    // inserts the order + decrements stock in one transaction (migration 0007),
+    // so concurrent checkouts cannot both pass a read-then-write stock check.
+    const { data, error } = await sb.rpc('create_order_with_stock', {
+      p_order_number: orderNumber,
+      p_user_id: auth.userId,
+      p_pharmacy_id: body.data.pharmacy_id,
+      p_inventory_id: body.data.inventory_id,
+      p_quantity: body.data.quantity,
+      p_senior_discount: body.data.senior_discount,
+      p_rx_image_url: body.data.rx_image_url ?? null,
+      p_patient_name: body.data.patient_name,
+      p_caregiver_name: body.data.caregiver_name || null,
+      p_contact_phone: body.data.contact_phone,
+      p_dropoff_address: body.data.dropoff_address,
+      p_payment_note: body.data.payment_note || null,
+      p_pickup_pin: String(1000 + Math.floor(Math.random() * 9000)),
+    });
     if (error) return dbError(c, error.message);
-    log.verbose('order created', { order: data.id, pharmacy: body.data.pharmacy_id, qty: body.data.quantity, total });
-    c.set('auditRecordId', data.id as string);
-    return c.json({ order: data }, 201);
+
+    const result = data as { status: string; order?: Record<string, unknown> };
+    switch (result.status) {
+      case 'not_found':
+        return fail(c, 404, 'NOT_FOUND', 'Stock item not found');
+      case 'pharmacy_mismatch':
+        return fail(c, 400, 'VALIDATION', 'pharmacy_id does not match this stock item');
+      case 'insufficient_stock':
+        return fail(c, 409, 'INSUFFICIENT_STOCK', 'Not enough stock for that quantity');
+      case 'invalid_quantity':
+        return fail(c, 400, 'VALIDATION', 'quantity must be at least 1');
+      case 'ok':
+        break;
+      default:
+        return dbError(c, `Unexpected create_order_with_stock status: ${result.status}`);
+    }
+
+    const order = result.order as Record<string, unknown>;
+    log.verbose('order created', { order: order.id, pharmacy: body.data.pharmacy_id, qty: body.data.quantity, total: order.total_price });
+    c.set('auditRecordId', order.id as string);
+    return c.json({ order }, 201);
   })
 
   /**
@@ -144,17 +151,28 @@ export const orderRouter = new Hono()
     }
 
     const { verified, reason } = body.data;
-    const { data, error } = await sb
-      .from('orders_reservations')
-      .update({
-        status: verified ? 'verified' : 'cancelled',
-        reject_reason: verified ? null : reason,
-      })
-      .eq('id', orderId)
-      .eq('status', 'pending_verification') // can't re-verify a rejected/dispatched order
-      .select()
-      .maybeSingle();
-    if (error) return dbError(c, error.message);
+    let data: Record<string, unknown> | null;
+    if (verified) {
+      const { data: verifiedRow, error } = await sb
+        .from('orders_reservations')
+        .update({ status: 'verified', reject_reason: null })
+        .eq('id', orderId)
+        .eq('status', 'pending_verification') // can't re-verify a rejected/dispatched order
+        .select()
+        .maybeSingle();
+      if (error) return dbError(c, error.message);
+      data = verifiedRow;
+    } else {
+      // reject_order_with_restock cancels the order and returns its reserved
+      // units to the shelf in one transaction (migration 0007); null means the
+      // order is no longer awaiting verification.
+      const { data: rejected, error } = await sb.rpc('reject_order_with_restock', {
+        p_order_id: orderId,
+        p_reason: reason ?? null,
+      });
+      if (error) return dbError(c, error.message);
+      data = (rejected as Record<string, unknown> | null) ?? null;
+    }
     if (!data) return fail(c, 409, 'BAD_STATE', 'Order is no longer awaiting verification');
 
     if (!verified) {
@@ -172,32 +190,89 @@ export const orderRouter = new Hono()
     return c.json({ order: data });
   })
 
-  /** POST /orders/:id/accept — driver claims a verified order (-> dispatched, step 2). */
+  /** POST /orders/:id/accept — driver claims a verified order (-> dispatched, step 1). */
   .post('/:id/accept', requireRole('driver'), async (c) => {
     const auth = c.get('auth');
     const orderId = c.req.param('id');
     const sb = requireSupabase();
 
-    // Single conditional update = race-safe: two riders tapping Accept, one wins.
-    const { data, error } = await sb
-      .from('orders_reservations')
-      .update({ driver_id: auth.userId, status: 'dispatched', delivery_step: 2 })
-      .eq('id', orderId)
-      .eq('status', 'verified')
-      .is('driver_id', null)
-      .select()
-      .maybeSingle();
+    // The RPC claims the order and inserts the first driver chat message in one transaction.
+    const { data, error } = await sb.rpc('accept_driver_order', {
+      p_order_id: orderId,
+      p_driver_id: auth.userId,
+    });
     if (error) return dbError(c, error.message);
     if (!data) return fail(c, 409, 'NOT_AVAILABLE', 'Order is not available for pickup');
 
     log.verbose('order accepted', { order: orderId, driver: auth.userId });
     c.set('auditRecordId', orderId);
-    return c.json({ order: forDriver(data) });
+    return c.json({ order: forDriver(data as Record<string, unknown>) });
+  })
+
+  /** POST /orders/:id/withdraw — release an assigned run before pickup. */
+  .post('/:id/withdraw', requireRole('driver'), async (c) => {
+    const auth = c.get('auth');
+    const orderId = c.req.param('id');
+    const body = await readBody(c, WithdrawDriverRunRequest);
+    if (!body.ok) return body.res;
+
+    const sb = requireSupabase();
+    const { data, error } = await sb.rpc('withdraw_driver_order', {
+      p_order_id: orderId,
+      p_driver_id: auth.userId,
+      p_reason: body.data.reason,
+    });
+    if (error) return dbError(c, error.message);
+    if (!data) {
+      return fail(c, 409, 'WITHDRAW_NOT_ALLOWED', 'This run can only be withdrawn before pickup');
+    }
+
+    log.verbose('driver withdrew run', { order: orderId, driver: auth.userId });
+    c.set('auditRecordId', orderId);
+    return c.json({ order: forDriver(data as Record<string, unknown>) });
+  })
+
+  /**
+   * POST /orders/:id/decline — driver passes on a queue ticket. The order
+   * returns to every other rider and stops being offered to this one.
+   */
+  .post('/:id/decline', requireRole('driver'), async (c) => {
+    const auth = c.get('auth');
+    const orderId = c.req.param('id');
+    const sb = requireSupabase();
+
+    const { data: order, error: loadErr } = await sb
+      .from('orders_reservations')
+      .select('id, status, driver_id, declined_driver_ids')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (loadErr) return dbError(c, loadErr.message);
+    if (!order) return fail(c, 404, 'NOT_FOUND', 'Order not found');
+    if (order.status !== 'verified' || order.driver_id !== null) {
+      return fail(c, 409, 'BAD_STATE', 'Order is no longer in the open queue');
+    }
+    const already = (order.declined_driver_ids as string[] | null) ?? [];
+    if (already.includes(auth.userId)) return c.json({ order: { id: order.id } });
+
+    const { data, error } = await sb
+      .from('orders_reservations')
+      .update({ declined_driver_ids: [...already, auth.userId] })
+      .eq('id', orderId)
+      .eq('status', 'verified')
+      .is('driver_id', null)
+      .select('id')
+      .maybeSingle();
+    if (error) return dbError(c, error.message);
+    if (!data) return fail(c, 409, 'BAD_STATE', 'Order changed; refresh and retry');
+
+    log.verbose('queue ticket declined', { order: orderId, driver: auth.userId });
+    c.set('auditRecordId', orderId);
+    return c.json({ order: data });
   })
 
   /**
    * POST /orders/:id/step — assigned driver advances delivery one step at a time.
-   * Step 3 (pickup) needs the PIN; 5 wrong PINs lock the order for 30 s.
+   * Step 4 (delivered) needs the customer's PIN; 5 wrong PINs lock the order for 30 s.
    */
   .post('/:id/step', requireRole('driver'), async (c) => {
     const auth = c.get('auth');

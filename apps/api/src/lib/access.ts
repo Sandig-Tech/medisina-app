@@ -29,3 +29,19 @@ export function canUseThread(auth: AuthContext, order: OrderRef, channel: ChatCh
       return false;
   }
 }
+
+export type PingRef = { user_id: string | null; store_inventory: { pharmacy_id: string } | null };
+
+/**
+ * Who may use a stock ping's chat thread: the patient who opened the ping,
+ * staff of the botica that holds the inventory, or an admin. Riders have no
+ * part in a ping — there is no order yet.
+ */
+export function canUsePingThread(auth: AuthContext, ping: PingRef): boolean {
+  if (auth.role === 'admin') return true;
+  if (auth.role === 'customer') return ping.user_id === auth.userId;
+  if (auth.role === 'pharmacist') {
+    return !!ping.store_inventory && isPharmacyStaff(auth, ping.store_inventory.pharmacy_id);
+  }
+  return false;
+}

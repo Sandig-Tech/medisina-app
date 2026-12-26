@@ -55,7 +55,7 @@ export const pingRouter = new Hono()
     let query = sb
       .from('stock_pings')
       .select(
-        '*, users(name), store_inventory!inner(pharmacy_id, stock_count, unit_price, medicines(generic_name, brand_name, dosage_strength, form))'
+        '*, users(name, address), store_inventory!inner(pharmacy_id, stock_count, unit_price, medicines(generic_name, brand_name, dosage_strength, form))'
       )
       .order('created_at', { ascending: false });
     if (status.success) query = query.eq('status', status.data);

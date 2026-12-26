@@ -1,13 +1,18 @@
 ﻿import React from 'react';
-import { PHARMACY_PROFILE } from './constants';
 
 interface PharmacistHeaderProps {
+  /** Pharmacy name from GET /me (falls back to "Botica" when unlinked). */
+  pharmacyName: string;
+  /** false when Supabase env vars are missing — the header labels it honestly. */
+  live: boolean;
   smsFallbackActive: boolean;
   onToggleSmsFallback: () => void;
 }
 
-/** Pharmacy identity header with explicit local-demo status and interactive SMS fallback toggle. */
+/** Pharmacy identity header with explicit backend status and interactive SMS fallback toggle. */
 export const PharmacistHeader: React.FC<PharmacistHeaderProps> = ({
+  pharmacyName,
+  live,
   smsFallbackActive,
   onToggleSmsFallback,
 }) => (
@@ -20,10 +25,10 @@ export const PharmacistHeader: React.FC<PharmacistHeaderProps> = ({
       </div>
       <div className="min-w-0">
         <h2 className="font-headline text-title-md text-on-surface truncate">
-          {PHARMACY_PROFILE.name}
+          {pharmacyName}
         </h2>
         <p className="font-mono text-mono-sm text-on-surface-variant truncate">
-          {PHARMACY_PROFILE.ltoNumber}
+          {live ? 'Live backend' : 'Backend not configured'}
         </p>
       </div>
     </div>
@@ -44,8 +49,8 @@ export const PharmacistHeader: React.FC<PharmacistHeaderProps> = ({
         </span>
         <span>{smsFallbackActive ? 'SMS Fallback Active' : 'SMS Ready'}</span>
       </button>
-      <span className="hidden sm:inline-flex shrink-0 rounded-full bg-warning-container px-gutter-sm py-gutter-xs font-label text-label-sm text-on-warning-container">
-        Demo mode
+      <span className={`hidden sm:inline-flex shrink-0 rounded-full px-gutter-sm py-gutter-xs font-label text-label-sm ${live ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'}`}>
+        {live ? 'Live' : 'Setup required'}
       </span>
     </div>
   </header>

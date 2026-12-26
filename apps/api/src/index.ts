@@ -11,6 +11,7 @@ import { pingRouter } from './routes/pings';
 import { messageRouter } from './routes/messages';
 import { reminderRouter } from './routes/reminders';
 import { pharmacyRouter } from './routes/pharmacies';
+import { uploadRouter } from './routes/uploads';
 import { supabase } from './lib/supabase';
 
 /**
@@ -26,13 +27,24 @@ const app = new Hono().basePath('/api');
 
 app.use('*', requestLog);
 
-const allowed = (process.env.ALLOWED_ORGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const allowed = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 app.use('*', cors({
   origin: (o) => (allowed.includes(o) ? o : ''),
   allowHeaders: ['Authorization', 'Content-Type'],
 }))
 
+console.log(allowed)
+
 app.use('*', auditLog);
+
+// Sensitive data (chat, patients, prescriptions, orders) must never be cached
+// by shared proxies or the browser. Health stays cacheable for uptime probes.
+app.use('*', async (c, next) => {
+  await next();
+  if (!c.req.path.startsWith('/health')) {
+    c.header('Cache-Control', 'private, no-store');
+  }
+});
 
 app.route('/health', healthRouter);
 app.route('/me', meRouter);
@@ -42,6 +54,7 @@ app.route('/pings', pingRouter);
 app.route('/messages', messageRouter);
 app.route('/reminders', reminderRouter);
 app.route('/pharmacies', pharmacyRouter);
+app.route('/uploads', uploadRouter);
 
 app.onError((err, c) => {
   log.error('unhandled error', { err });

@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { PublishStockRequest, UpdateStockRequest } from '@medisina/shared';
+import { PublishStockRequest, StockSearchQuery, UpdateStockRequest } from '@medisina/shared';
 import { requireAuth, requirePharmacy, requireRole } from '../middleware/auth';
 import { requireSupabase } from '../lib/supabase';
 import { dbError, fail, readBody } from '../lib/http';
@@ -13,20 +13,39 @@ import { isPharmacyStaff } from '../lib/access';
 export const stockRouter = new Hono()
   .use('*', requireAuth)
 
-  /** GET /stock?medicine=amlodipine — patient search with freshness labels. */
-  .get('/', async (c) => {
-    const medicine = c.req.query('medicine')?.trim();
-    const sb = requireSupabase();
+  /** GET /stock?q=amlodipine — role-scoped inventory search. */
+  .get('/', requireRole('customer', 'pharmacist', 'admin'), async (c) => {
+    const auth = c.get('auth');
+    const pharmacistPharmacyId = auth.role === 'pharmacist' ? auth.pharmacyId : null;
+    const parsedQuery = StockSearchQuery.safeParse({ q: c.req.query('q') });
+    if (!parsedQuery.success) {
+      return fail(c, 400, 'VALIDATION', parsedQuery.error.issues[0]?.message ?? 'Invalid search');
+    }
+    if (auth.role === 'pharmacist' && !pharmacistPharmacyId) {
+      return fail(c, 403, 'NO_PHARMACY', 'No verified pharmacy linked to this account');
+    }
 
+    const sb = requireSupabase();
     let query = sb
       .from('store_inventory')
-      .select('*, pharmacies(name, address, lat, lng, is_verified), medicines!inner(*)')
+      .select('*, pharmacies!inner(name, address, lat, lng, is_verified), medicines!inner(*)')
       .order('confirmed_at', { ascending: false });
 
-    if (medicine) query = query.ilike('medicines.generic_name', `%${medicine}%`);
+    if (pharmacistPharmacyId) query = query.eq('pharmacy_id', pharmacistPharmacyId);
+    if (auth.role === 'customer') query = query.eq('pharmacies.is_verified', true);
+
+    const search = parsedQuery.data.q;
+    if (search) {
+      const escaped = search.replace(/[\\%_"]/g, '\\$&');
+      const pattern = `"%${escaped}%"`;
+      query = query.or(
+        `generic_name.ilike.${pattern},brand_name.ilike.${pattern}`,
+        { foreignTable: 'medicines' }
+      );
+    }
 
     const { data, error } = await query;
-    if (error) return c.json({ error: error.message, code: 'DB_ERROR' }, 500);
+    if (error) return dbError(c, error.message);
     return c.json({ items: data ?? [] });
   })
 
@@ -44,53 +63,45 @@ export const stockRouter = new Hono()
 
     const sb = requireSupabase();
 
-    // Resolve the medicine name to a real row: look up by generic name,
-    // create it if the catalog doesn't have it yet. store_inventory.medicine_id
-    // is a UUID FK — never store the raw name here.
-    const { data: existingMed, error: lookupErr } = await sb
-      .from('medicines')
-      .select('id')
-      .ilike('generic_name', parsed.data.med_name)
-      .limit(1)
-      .maybeSingle();
-    if (lookupErr) return c.json({ error: lookupErr.message, code: 'DB_ERROR' }, 500);
-
-    let medicineId = existingMed?.id as string | undefined;
-    if (!medicineId) {
-      const { data: createdMed, error: createErr } = await sb
-        .from('medicines')
-        .insert({ generic_name: parsed.data.med_name, is_rx_required: true })
-        .select('id')
-        .single();
-      if (createErr) return c.json({ error: createErr.message, code: 'DB_ERROR' }, 500);
-      medicineId = createdMed.id as string;
-    }
-
-    // store_inventory is unique (pharmacy_id, medicine_id): republishing an item
-    // updates its row instead of failing with a duplicate-key 500.
-    const { data, error } = await sb
-      .from('store_inventory')
-      .upsert(
-        {
-          pharmacy_id: parsed.data.pharmacy_id,
-          medicine_id: medicineId,
-          stock_count: parsed.data.stock_count,
-          unit_price: parsed.data.unit_price,
-          recommended_dosage: parsed.data.dosage,
-          photo_url: parsed.data.photo_url ?? null,
-          confirmed_at: new Date().toISOString(),
-        },
-        { onConflict: 'pharmacy_id,medicine_id' }
-      )
-      .select()
-      .single();
-
+    // publish_stock resolves or creates the catalog row and upserts the shelf
+    // row in one transaction, with an advisory lock on the medicine name so two
+    // concurrent publishes cannot create duplicate catalog rows (migration 0007).
+    const { data, error } = await sb.rpc('publish_stock', {
+      p_pharmacy_id: parsed.data.pharmacy_id,
+      p_med_name: parsed.data.med_name,
+      p_stock_count: parsed.data.stock_count,
+      p_unit_price: parsed.data.unit_price,
+      p_dosage: parsed.data.dosage,
+      p_photo_url: parsed.data.photo_url ?? null,
+      p_generic_name: parsed.data.generic_name ?? null,
+      p_brand_name: parsed.data.brand_name ?? null,
+      p_dosage_form: parsed.data.dosage_form ?? null,
+      p_packaging_unit: body.data.packaging_unit ?? null,
+      p_rx_required: body.data.rx_required ?? null,
+      p_expires_at: body.data.expires_at ?? null,
+      p_batch_number: body.data.batch_number ?? null,
+      p_reorder_threshold: body.data.reorder_threshold ?? null,
+    });
     if (error) return c.json({ error: error.message, code: 'DB_ERROR' }, 500);
-    c.set('auditRecordId', data.id as string);
-    return c.json({ item: data }, 201);
+    if (!data) return dbError(c, 'Stock publication returned no row');
+
+    // The RPC returns the raw shelf row; re-select with the embeds the client shape expects.
+    const { data: publishedItem, error: publishedItemErr } = await sb
+      .from('store_inventory')
+      .select('*, pharmacies!inner(name, address, lat, lng, is_verified), medicines!inner(*)')
+      .eq('id', (data as { id: string }).id)
+      .single();
+    if (publishedItemErr) return dbError(c, publishedItemErr.message);
+
+    c.set('auditRecordId', publishedItem.id as string);
+    return c.json({ item: publishedItem }, 201);
   })
 
-  /** PATCH /stock/:id — pharmacist adjusts count / price / dosage. Re-stamps freshness. */
+  /**
+   * PATCH /stock/:id — pharmacist adjusts count / price / dosage. Re-stamps freshness.
+   * Count changes arrive as a delta and are applied by adjust_stock_count, so a
+   * stale client row cannot overwrite a concurrent adjustment (migration 0007).
+   */
   .patch('/:id', requireRole('pharmacist', 'admin'), requirePharmacy, async (c) => {
     const auth = c.get('auth');
     const id = c.req.param('id');
@@ -109,13 +120,28 @@ export const stockRouter = new Hono()
       return fail(c, 403, 'FORBIDDEN', 'This item belongs to another botica');
     }
 
-    const { data, error } = await sb
-      .from('store_inventory')
-      .update({ ...body.data, confirmed_at: new Date().toISOString() })
-      .eq('id', id)
-      .select()
-      .single();
-    if (error) return dbError(c, error.message);
+    const { stock_delta, ...scalarFields } = body.data;
+    let updated: Record<string, unknown> | null = null;
+
+    if (stock_delta !== undefined) {
+      const { data, error } = await sb.rpc('adjust_stock_count', { p_id: id, p_delta: stock_delta });
+      if (error) return dbError(c, error.message);
+      updated = data as Record<string, unknown> | null;
+      if (!updated) return fail(c, 404, 'NOT_FOUND', 'Stock item not found');
+    }
+
+    if (Object.keys(scalarFields).length > 0) {
+      const { data, error } = await sb
+        .from('store_inventory')
+        .update({ ...scalarFields, confirmed_at: new Date().toISOString() })
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) return dbError(c, error.message);
+      updated = data;
+    }
+
+    if (!updated) return fail(c, 400, 'VALIDATION', 'Nothing to update');
     c.set('auditRecordId', id);
-    return c.json({ item: data });
+    return c.json({ item: updated });
   });

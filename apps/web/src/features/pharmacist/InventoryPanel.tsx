@@ -1,27 +1,26 @@
-﻿import React from 'react';
+import React from 'react';
 import { StockItem } from '../../store/medisinaStore';
-import { getFastMoverRank } from './utils';
+import { SignedImage } from '../shared/SignedImage';
 
 interface InventoryPanelProps {
   items: StockItem[];
   searchQuery: string;
+  loading: boolean;
   onSearchChange: (value: string) => void;
   onOpenAddStock: () => void;
-  onOpenDemandGuide: () => void;
   onAdjustCount: (stockId: string, delta: number) => void;
 }
 
-/** Hybrid-cart inventory grid with Add Stock, Demand Guide, ID/name search, and dark steppers. */
+/** Botica inventory with API-backed medicine search and quantity controls. */
 export const InventoryPanel: React.FC<InventoryPanelProps> = ({
   items,
   searchQuery,
+  loading,
   onSearchChange,
   onOpenAddStock,
-  onOpenDemandGuide,
   onAdjustCount,
 }) => (
   <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
-    {/* SECTION: Unified Filter & Action Bar */}
     <div className="flex flex-wrap items-center gap-gutter-sm">
       <button
         type="button"
@@ -32,17 +31,6 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
           add
         </span>
         <span>Add Stock</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={onOpenDemandGuide}
-        className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-sm rounded-md bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-sm whitespace-nowrap shrink-0 hover:bg-surface-container-low transition-colors"
-      >
-        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-          trending_up
-        </span>
-        <span>Demand</span>
       </button>
 
       <div className="relative flex-1 min-w-[160px] flex items-center">
@@ -56,8 +44,8 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
           type="search"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search name or ID..."
-          aria-label="Search inventory by name or stock ID"
+          placeholder="Search generic or brand..."
+          aria-label="Search inventory by generic or brand name"
           className="w-full min-h-[44px] pl-9 pr-9 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface"
         />
         {searchQuery && (
@@ -75,7 +63,11 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
       </div>
     </div>
 
-    {items.length === 0 ? (
+    {loading ? (
+      <p role="status" className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
+        Searching your botica&apos;s inventory…
+      </p>
+    ) : items.length === 0 ? (
       <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
         <span
           className="material-symbols-outlined text-headline-lg text-on-surface-variant"
@@ -83,15 +75,18 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
         >
           inventory_2
         </span>
-        <p className="font-headline text-title-md text-on-surface">No matching stock items</p>
+        <p className="font-headline text-title-md text-on-surface">
+          {searchQuery.trim() ? 'No matching stock items' : 'Your inventory is empty'}
+        </p>
         <p className="font-body text-body-md text-on-surface-variant">
-          Try clearing your search or tap Add Stock to snap a new shelf box.
+          {searchQuery.trim()
+            ? 'Try a different medicine name or clear the search.'
+            : 'Add your first medicine to make it available to customers.'}
         </p>
       </div>
     ) : (
       <div className="grid grid-cols-1 gap-gutter-sm">
         {items.map((item) => {
-          const fastMoverRank = getFastMoverRank(item);
           return (
             <article
               key={item.id}
@@ -99,10 +94,17 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
             >
               <div className="flex items-start gap-gutter-sm min-w-0 flex-1">
                 {item.photoUrl ? (
-                  <img
-                    src={item.photoUrl}
+                  <SignedImage
+                    path={item.photoUrl}
                     alt={item.medName}
                     className="w-12 h-12 rounded-DEFAULT object-cover shrink-0 border border-outline-variant"
+                    fallback={
+                      <div className="w-12 h-12 rounded-DEFAULT bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                          image
+                        </span>
+                      </div>
+                    }
                   />
                 ) : (
                   <div className="w-12 h-12 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center shrink-0">
@@ -126,11 +128,6 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
                     >
                       {item.statusLabel}
                     </span>
-                    {fastMoverRank && (
-                      <span className="px-gutter-xs py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface">
-                        Fast-Mover #{fastMoverRank}
-                      </span>
-                    )}
                   </div>
 
                   <h3 className="font-headline text-title-md text-on-surface truncate">
@@ -138,7 +135,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
                   </h3>
 
                   <div className="flex flex-wrap items-center gap-gutter-sm">
-                    <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                    <span className="money-amount text-mono-md text-on-surface">
                       ₱{item.basePrice.toFixed(2)}
                     </span>
                     <span className="font-body text-label-sm text-on-surface-variant truncate">

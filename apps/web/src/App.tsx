@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { AuthProvider, useAuth, type Role } from './auth/AuthProvider';
 import { CustomerPWA } from './features/customer/CustomerPWA';
 import { DriverPWA } from './features/driver/DriverPWA';
-import { DemoLogin, type DemoRole } from './features/shared/DemoLogin';
+import { SignIn } from './features/shared/SignIn';
 import { OfflineIndicator } from './features/shared/OfflineIndicator';
 import { PharmacistPWA } from './features/pharmacist/PharmacistPWA';
 import { PWAInstallButton } from './features/shared/PWAInstallButton';
-import { MedisinaProvider, useMedisina } from './store/medisinaStore';
+import { MedisinaProvider } from './store/medisinaStore';
 
 const ROLE_LABELS: Record<Role, string> = {
   customer: 'Customer',
@@ -28,36 +28,40 @@ const outlineButton =
   'min-h-[44px] rounded-md border border-outline-variant px-gutter-lg font-label text-label-lg text-on-surface hover:bg-surface-container-low';
 
 const MedisinaWorkspace: React.FC = () => {
-  const { resetDemoState } = useMedisina();
   const auth = useAuth();
-  const [demoRole, setDemoRole] = useState<DemoRole | null>(null);
 
   const profile = auth.state.status === 'signedIn' ? auth.state.profile : null;
-  // Live: the role comes from the server (/api/me). Demo: whatever was picked on the login screen.
-  const activeRole: Role | null = auth.live ? (profile?.role ?? null) : demoRole;
-  const logout = () => (auth.live ? void auth.signOut() : setDemoRole(null));
+  const activeRole: Role | null = profile?.role ?? null;
+  const logout = () => void auth.signOut();
 
   // Tab title shows who is signed in, so several test tabs are easy to tell apart.
   useEffect(() => {
     document.title = activeRole ? `${ROLE_LABELS[activeRole]} | Medisina` : 'Medisina';
   }, [activeRole]);
 
-  if (auth.live) {
-    if (auth.state.status === 'loading') return <CenteredMessage title="Signing you in…" />;
-    if (auth.state.status === 'error') {
-      return (
-        <CenteredMessage title="Something went wrong">
-          <p className="font-body text-body-md text-on-surface-variant">{auth.state.message}</p>
-          <div className="flex gap-gutter-sm">
-            <button type="button" onClick={auth.retry} className={outlineButton}>Try again</button>
-            <button type="button" onClick={logout} className={outlineButton}>Sign out</button>
-          </div>
-        </CenteredMessage>
-      );
-    }
-    if (auth.state.status === 'signedOut') return <DemoLogin mode="live" onSignIn={auth.signIn} onSignUp={auth.signUp} />;
-  } else if (!demoRole) {
-    return <DemoLogin onEnter={setDemoRole} />;
+  if (!auth.live) {
+    return (
+      <CenteredMessage title="Live sign-in is not configured">
+        <p className="font-body text-body-md text-on-surface-variant">
+          Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in apps/web/.env, configure the API, then restart the app.
+        </p>
+      </CenteredMessage>
+    );
+  }
+  if (auth.state.status === 'loading') return <CenteredMessage title="Signing you in…" />;
+  if (auth.state.status === 'error') {
+    return (
+      <CenteredMessage title="Something went wrong">
+        <p className="font-body text-body-md text-on-surface-variant">{auth.state.message}</p>
+        <div className="flex gap-gutter-sm">
+          <button type="button" onClick={auth.retry} className={outlineButton}>Try again</button>
+          <button type="button" onClick={logout} className={outlineButton}>Sign out</button>
+        </div>
+      </CenteredMessage>
+    );
+  }
+  if (auth.state.status === 'signedOut') {
+    return <SignIn onSignIn={auth.signIn} onSignUp={auth.signUp} />;
   }
 
   if (activeRole === 'admin') {
@@ -91,16 +95,9 @@ const MedisinaWorkspace: React.FC = () => {
         <a href="#top" className="font-display text-headline-md text-primary">Medisina</a>
         <div className="flex items-center gap-gutter-sm">
           <span className="hidden rounded-full bg-primary-container px-gutter-md py-gutter-xs font-label text-label-sm text-on-primary-container sm:inline-flex">
-            {profile ? `${ROLE_LABELS[activeRole]} · ${profile.name}` : `Demo · ${ROLE_LABELS[activeRole]}`}
+            {profile ? `${ROLE_LABELS[activeRole]} · ${profile.name}` : ROLE_LABELS[activeRole]}
           </span>
           <PWAInstallButton />
-          <button
-            type="button"
-            onClick={resetDemoState}
-            className="min-h-[40px] rounded-md border border-outline-variant px-gutter-md font-label text-label-sm text-on-surface hover:bg-surface-container-low"
-          >
-            Reset demo
-          </button>
           <button
             type="button"
             onClick={logout}

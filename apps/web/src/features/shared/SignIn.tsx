@@ -1,49 +1,30 @@
 import React, { useState } from 'react';
 
-export type DemoRole = 'customer' | 'pharmacist' | 'driver';
+type AccountType = 'customer' | 'pharmacist' | 'driver';
 
-const DEMO_ACCOUNTS: Record<DemoRole, { label: string; username: string; password: string; icon: string }> = {
-  customer: { label: 'Customer', username: 'customer@demo.invalid', password: 'demo-only', icon: 'person' },
-  pharmacist: { label: 'Pharmacist', username: 'pharmacist@demo.invalid', password: 'demo-only', icon: 'medication' },
-  driver: { label: 'Driver', username: 'driver@demo.invalid', password: 'demo-only', icon: 'two_wheeler' },
-};
-
-type LoginProps =
-  /** Local demo: pick a role, no real authentication (used when Supabase isn't configured). */
-  | { mode?: 'demo'; onEnter: (role: DemoRole) => void; onSignIn?: never }
-  /** Real sign-in: resolves to an error message, or null on success. The role comes from the server. */
-  | {
-      mode: 'live';
-      onSignIn: (email: string, password: string) => Promise<string | null>;
-      /**
-       * Creates an account. Pharmacist/driver are requests that staff approve; the account starts as a customer.
-       * `needsConfirmation` = the user must click an emailed link before signing in.
-       */
-      onSignUp: (
-        name: string,
-        email: string,
-        password: string,
-        accountType: DemoRole
-      ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
-      onEnter?: never;
-    };
+interface LoginProps {
+  onSignIn: (email: string, password: string) => Promise<string | null>;
+  onSignUp: (
+    name: string,
+    email: string,
+    password: string,
+    accountType: AccountType
+  ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
+}
 
 const MIN_PASSWORD_LENGTH = 8;
 
-export const DemoLogin: React.FC<LoginProps> = (props) => {
-  const live = props.mode === 'live';
-  const [role, setRole] = useState<DemoRole>('customer');
+export const SignIn: React.FC<LoginProps> = (props) => {
   const [view, setView] = useState<'signin' | 'register'>('signin');
-  const registering = live && view === 'register';
+  const registering = view === 'register';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [accountType, setAccountType] = useState<DemoRole>('customer');
+  const [accountType, setAccountType] = useState<AccountType>('customer');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const account = DEMO_ACCOUNTS[role];
 
   const switchView = (next: 'signin' | 'register') => {
     setView(next);
@@ -68,51 +49,18 @@ export const DemoLogin: React.FC<LoginProps> = (props) => {
       <section className="relative -mt-8 flex-1 rounded-t-[32px] bg-surface-container-lowest px-gutter-lg pb-section pt-section shadow-[0_-8px_32px_rgba(20,35,90,0.08)] sm:mx-auto sm:mt-[-32px] sm:w-full sm:max-w-md sm:rounded-t-[32px] sm:px-section">
         <div className="mx-auto max-w-sm">
           <div className="text-center">
-            <h1 className="font-display text-display-md text-on-surface">{registering ? 'Create account' : live ? 'Sign in' : 'Demo sign in'}</h1>
+            <h1 className="font-display text-display-md text-on-surface">{registering ? 'Create account' : 'Sign in'}</h1>
             <p className="mt-gutter-xs font-body text-body-md text-on-surface-variant">
               {registering
                 ? 'Choose your account type.'
-                : live
-                ? 'Use your Medisina account.'
-                : 'Choose a role to open its test workspace.'}
+                : 'Use your Medisina account.'}
             </p>
           </div>
-
-          {!live && (
-          <div className="mt-gutter-xl rounded-md border border-warning/30 bg-warning-container px-gutter-md py-gutter-sm text-center">
-            <p className="font-label text-label-sm text-on-warning-container">Demo only. These public test values do not authenticate a real account.</p>
-          </div>
-          )}
-
-          {!live && (
-          <div className="mt-gutter-xl grid grid-cols-3 gap-gutter-sm" aria-label="Choose demo role">
-            {(Object.keys(DEMO_ACCOUNTS) as DemoRole[]).map((item) => {
-              const selected = role === item;
-              const option = DEMO_ACCOUNTS[item];
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setRole(item)}
-                  className={`flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-md border px-1 text-center transition-colors ${selected ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant bg-surface-container-low text-on-surface-variant hover:border-primary/50'}`}
-                >
-                  <span className="material-symbols-outlined text-headline-md" aria-hidden="true">{option.icon}</span>
-                  <span className="font-label text-[11px] leading-tight">{option.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          )}
 
           <form
             className="mt-gutter-xl flex flex-col gap-gutter-md"
             onSubmit={async (event) => {
               event.preventDefault();
-              if (props.mode !== 'live') {
-                props.onEnter(role);
-                return;
-              }
               setError(null);
               setNotice(null);
 
@@ -149,13 +97,12 @@ export const DemoLogin: React.FC<LoginProps> = (props) => {
               </label>
             )}
             <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
-              {live ? 'Email' : 'Username'}
+              Email
               <input
-                value={live ? email : account.username}
+                value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                readOnly={!live}
-                required={live}
-                type={live ? 'email' : 'text'}
+                required
+                type="email"
                 autoComplete="username"
                 className="min-h-[52px] rounded-md bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface"
               />
@@ -165,7 +112,7 @@ export const DemoLogin: React.FC<LoginProps> = (props) => {
                 Account type
                 <select
                   value={accountType}
-                  onChange={(event) => setAccountType(event.target.value as DemoRole)}
+                  onChange={(event) => setAccountType(event.target.value as AccountType)}
                   className="min-h-[52px] rounded-md bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface"
                 >
                   <option value="customer">Customer</option>
@@ -182,10 +129,9 @@ export const DemoLogin: React.FC<LoginProps> = (props) => {
             <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
               Password
               <input
-                value={live ? password : account.password}
-                onChange={(event) => setPassword(event.target.value)}
-                readOnly={!live}
-                required={live}
+                value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
                 type="password"
                 autoComplete={registering ? 'new-password' : 'current-password'}
                 minLength={registering ? MIN_PASSWORD_LENGTH : undefined}
@@ -220,28 +166,20 @@ export const DemoLogin: React.FC<LoginProps> = (props) => {
             <button type="submit" disabled={busy} className="mt-gutter-sm min-h-[52px] rounded-md bg-primary px-gutter-lg font-label text-label-lg text-on-primary transition-colors hover:bg-primary-container hover:text-on-primary-container disabled:opacity-60">
               {registering
                 ? busy ? 'Creating account…' : 'Create account'
-                : live ? (busy ? 'Signing in…' : 'Sign in') : `Continue as ${account.label}`}
+                : busy ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
 
-          {live && (
-            <p className="mt-gutter-lg text-center font-body text-label-sm text-on-surface-variant">
-              {registering ? 'Already have an account?' : 'New to Medisina?'}{' '}
-              <button
-                type="button"
-                onClick={() => switchView(registering ? 'signin' : 'register')}
-                className="font-label text-primary underline underline-offset-2"
-              >
-                {registering ? 'Sign in' : 'Create an account'}
-              </button>
-            </p>
-          )}
-
-          {!live && (
           <p className="mt-gutter-lg text-center font-body text-label-sm text-on-surface-variant">
-            Demo data stays in this browser. Cross-device sharing is not connected.
+            {registering ? 'Already have an account?' : 'New to Medisina?'}{' '}
+            <button
+              type="button"
+              onClick={() => switchView(registering ? 'signin' : 'register')}
+              className="font-label text-primary underline underline-offset-2"
+            >
+              {registering ? 'Sign in' : 'Create an account'}
+            </button>
           </p>
-          )}
         </div>
       </section>
     </main>

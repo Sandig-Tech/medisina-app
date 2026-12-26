@@ -11,7 +11,7 @@ The API uses the Supabase service-role client, which bypasses RLS ([ADR-0003](./
 - **Flat routes that follow the shared schemas** (`/orders`, `/stock`, `/pings`, `/messages`, `/reminders`, `/pharmacies/me`, `/me`). The `/pharmacist/*` paths in `docs/pharmacist-api-spec.md` are the longer-term contract; that file maps the two.
 - **Conditional updates for state changes** (`.eq('status', …)`): verify, rider accept, ping respond, and delivery steps return `409` when two people act at once, instead of applying twice.
 - **Server-side pricing.** `POST /orders` computes the total from `store_inventory.unit_price`, applies the 20% Senior/PWD estimate, and checks stock. Stock is checked but not reserved or decremented.
-- **Order lifecycle.** `pending_verification` → `verified` (or `cancelled` with a reason and a chat notice) → `dispatched` when a rider accepts (step 2) → step 3 pickup, which needs the PIN → step 4 `delivered`. Steps go one at a time, and only the assigned rider can advance.
+- **Order lifecycle.** `pending_verification` → `verified` (or `cancelled` with a reason and a chat notice) → `dispatched` when a driver accepts at step 1 → step 2 pickup → step 3 in transit → step 4 `delivered`, which needs the customer PIN. Steps go one at a time, and only the assigned driver can advance.
 - **Pickup PIN.** Riders never receive `pickup_pin`. Five wrong PINs lock the order for 30 seconds (`pin_attempts`, `pin_locked_until`). The PIN is never logged.
 
 ## Why

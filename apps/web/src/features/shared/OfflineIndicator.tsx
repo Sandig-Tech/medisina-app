@@ -12,7 +12,7 @@ export const OfflineIndicator: React.FC = () => {
       className="fixed bottom-4 left-4 z-50 flex items-center gap-gutter-sm rounded-md bg-warning-container border border-outline-variant px-gutter-md py-gutter-sm text-on-warning-container font-label text-label-sm shadow-md"
     >
       <span className="material-symbols-outlined text-title-md" aria-hidden="true">cloud_off</span>
-        <span>Offline mode. Demo data is saved on this device. Reminders do not send notifications.</span>
+        <span>You're offline. Changes can't reach the server until the connection returns.</span>
     </div>
   );
 };

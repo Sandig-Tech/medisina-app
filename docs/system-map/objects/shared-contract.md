@@ -3,49 +3,40 @@ type: object
 cluster: contracts
 universe: live
 review: inspected
-reviewed-on: 2026-12-21
-revision: 0b35b0f+uncommitted
+reviewed-on: 2026-12-24
+revision: 0011-driver-withdrawals
 entity: packages/shared/src/schemas.ts
-implementation: Zod request and domain schemas consumed by the API; the web does not import them yet (it duplicates the /api/me Profile type).
+implementation: Zod schemas validate API requests and describe persisted records. The web maps API rows to its own display types in store/mappers.ts.
 ---
 
-# Shared Contract
+# Shared contract
 
-`packages/shared/src/schemas.ts` is the typed Zod boundary for user roles, domain records, and API request/response shapes.
-
-## Why this shape
-
-A shared schema gives TypeScript one source for validating incoming JSON and describing cross-app data. SQL is maintained separately, so schema-to-database parity still requires an explicit check.
+`packages/shared/src/schemas.ts` defines Zod schemas for roles, database records, and API request payloads. API handlers validate requests at the boundary. The web store maps returned rows to display types.
 
 ## Shape
 
-- Roles, order states, delivery steps, channels, stock, ping, and reminder enums start at `packages/shared/src/schemas.ts:14`.
-- Core domain records start at `:44` (`Pharmacy` `:53`, `Order` `:89`, `MedicationSchedule` `:118`). `Pharmacy` carries `sms_fallback_active`; `Order` carries `inventory_id`, `quantity`, `senior_discount`, `reject_reason`; `MedicationSchedule` carries `status`, `snoozed_until`, `verified_by`.
-- Request schemas: stock publish (`:151`), order create (`:163`), verify with a required reason when rejecting (`:173`), chat (`:185`), reminder action with snooze minutes (`:193`).
-- Added for the remaining routes: `ListMessagesQuery` (`:200`), `UpdateStockRequest` (`:207`), `RespondPingRequest` (`:217`), `AdvanceDeliveryRequest` with PIN required at step 3 (`:223`), `CreateReminderRequest` (`:230`), `UpdatePharmacyRequest` (`:241`).
-- API routes import these schemas; the SQL migrations are not generated from them. `GET /api/me` has no schema here: the web mirrors it as `Profile` in `apps/web/src/auth/AuthProvider.tsx:8`.
+- Enums and persisted record schemas describe users, pharmacies, medicines, stock, orders, chat messages, reminders, and audit rows.
+- Request schemas cover profile updates, stock search and publication, stock changes, orders and delivery steps, driver run withdrawal, pings, messages, reminders, and pharmacy settings.
+- `StockSearchQuery` validates `GET /stock?q=`. Stock publication requires a positive integer quantity and a positive unit price.
+- `UpdateStockRequest` accepts a non-zero `stock_delta` instead of an absolute `stock_count`, plus optional `unit_price` and `recommended_dosage`; the server applies the delta to the stored row.
+- `AdvanceDeliveryRequest` allows steps 2, 3, and 4. The API requires the customer's PIN at step 4.
+- `WithdrawDriverRunRequest` requires a 1–300 character reason for `POST /orders/:id/withdraw`; the database function repeats the check.
+- Chat messages have exactly one parent: `order_id` or `ping_id`. Ping threads use the pharmacist channel.
+- Upload requests use multipart form data and are validated by `apps/api/src/routes/uploads.ts` at the HTTP boundary.
+- SQL remains a separately maintained contract. Compare each persisted field with the migrations.
 
 ## Connected to
 
-- **owns:** shared TypeScript/Zod payload and record shapes.
-- **owned-by:** domain and product rules in the concept note and ADRs.
-- **joins:** `api.md` for validation; `supabase-data.md` for manually mirrored persistence.
-- **looks-like-but-is-not:** a Zod schema alone does not make a web flow call the API or guarantee SQL parity.
+- **owns:** Zod request validation and shared record shapes.
+- **owned-by:** product and access rules in the concept note, API, and ADRs.
+- **joins:** [`api.md`](./api.md) and [`supabase-data.md`](./supabase-data.md).
+- **looks-like-but-is-not:** a valid schema does not prove that a web caller, database migration, or live project is connected.
 
 ## If you change this
 
-- **Hits:** API validation, web types/callers, and corresponding SQL fields when persistence changes.
-- **Does not hit:** SQL migrations automatically; update and inspect them separately.
-
-## Surfaces
-
-| Surface | Role |
-|---|---|
-| `apps/api` | Parses request payloads |
-| `apps/web` | Does not import it yet; duplicates the `/api/me` type |
-| Supabase SQL | Manually mirrors persisted entities and constraints |
+Follow contract, migration, API, web, and verification order. Update the web mapper and API specs when a response or request shape changes. Check SQL parity by hand.
 
 ## See
 
-- Source: [`packages/shared/src/schemas.ts`](../../../packages/shared/src/schemas.ts), [`packages/shared/src/index.ts`](../../../packages/shared/src/index.ts)
+- Source: [`packages/shared/src/schemas.ts`](../../../packages/shared/src/schemas.ts), [`apps/web/src/store/mappers.ts`](../../../apps/web/src/store/mappers.ts)
 - Database counterpart: [`supabase-data.md`](./supabase-data.md)

@@ -2,9 +2,9 @@
 type: process
 universe: live
 review: inspected
-reviewed-on: 2026-12-21
-revision: 0b35b0f+uncommitted
-implementation: API routes exist for stock read, publish, adjust, and ping/respond; no end-to-end PWA wiring or live database verification.
+reviewed-on: 2026-12-24
+revision: 0011-atomic-stock
+implementation: Customer and pharmacist PWAs read and change stock and pings through API routes. Live database behavior remains unverified.
 consumes:
   - ../objects/shared-contract.md
   - ../objects/api.md
@@ -13,43 +13,27 @@ produces:
   - ../objects/supabase-data.md
 ---
 
-# Stock Read, Publish, Adjust, and Ping
+# Stock and ping flow
 
-The API exposes authenticated stock reads, pharmacist stock publication and adjustment, and the ping request/response loop between a patient and a botica.
-
-## Input → Movement → Output
-
-Input: an authenticated request and a shared Zod payload. Movement: the route validates, checks that the caller owns the botica (pharmacist routes), and queries or writes through the server Supabase client. Output: inventory or ping rows when a live database and valid identifiers are available.
-
-## Why this shape
-
-Inventory writes pass through role-gated server routes so validation, ownership, and audit stay in one boundary. The current UI store does not call these routes.
+The customer PWA reads inventory and creates stock pings. The pharmacist PWA publishes stock, changes counts, and responds to pings. The API validates and persists every operation.
 
 ## Steps
 
-1. `GET /api/stock` queries inventory with pharmacy and medicine relations. The medicine relation is `!inner` so the `?medicine=` filter removes non-matching rows (`apps/api/src/routes/stock.ts:17-31`). It reads `pharmacies.lat`/`lng`, which exist only after migration `0003`.
-2. `POST /api/stock` requires a pharmacist or admin with a verified botica, parses `PublishStockRequest`, and rejects a `pharmacy_id` that is not the caller's botica (`apps/api/src/routes/stock.ts:34-43`).
-3. The route resolves `med_name` to a `medicines` UUID (case-insensitive lookup, insert if absent), then upserts on `(pharmacy_id, medicine_id)` so republishing updates the row (`apps/api/src/routes/stock.ts:47-86`).
-4. `PATCH /api/stock/:id` changes count, price, or dosage after an ownership check, and re-stamps `confirmed_at` (`apps/api/src/routes/stock.ts:94-121`).
-5. `POST /api/pings` lets a customer ping an inventory row. It stores the requester in `stock_pings.user_id` and returns `409 PING_PENDING` if that customer already has an open ping for the item (`apps/api/src/routes/pings.ts:17`).
-6. `GET /api/pings` returns the customer's own pings or the pharmacist's botica pings (`apps/api/src/routes/pings.ts:50`).
-7. `POST /api/pings/:id/respond` lets the botica's staff confirm or pass. It uses a conditional update, so a second answer gets `409 ALREADY_ANSWERED`; confirming also refreshes the inventory's `confirmed_at` (`apps/api/src/routes/pings.ts:78`). `POST /api/stock/ping` no longer exists.
+1. `GET /api/stock?q=` returns inventory with pharmacy and medicine relations. Search matches generic and brand names. Customer results span verified boticas; pharmacist results are scoped to the caller's linked verified botica. Drivers do not fetch stock.
+2. `POST /api/stock` requires a pharmacist or admin linked to a verified botica. The API calls the `publish_stock` database function, which resolves or creates the medicine row and upserts inventory for that botica in one transaction under an advisory lock on the medicine name.
+3. `PATCH /api/stock/:id` checks pharmacy ownership first. Count changes arrive as a non-zero `stock_delta` and are applied by the `adjust_stock_count` function against the stored row, so a stale client copy cannot overwrite a concurrent edit; price and dosage updates write scalars directly.
+4. `POST /api/pings` creates a customer request for one inventory item. `GET /api/pings` returns pings scoped to the customer or pharmacist's botica.
+5. `POST /api/pings/:id/respond` lets botica staff confirm or pass on a request.
+6. A customer can open a chat thread on a ping before creating an order. `GET /api/messages` and `POST /api/messages` use `ping_id` for that conversation.
+7. Stock photos upload to private Supabase Storage through `POST /api/uploads`. The API returns a storage path. The UI resolves it with `GET /api/uploads?path=`.
+8. The UI debounces search requests and aborts stale requests. API request logs redact search terms.
 
 ## If you change this
 
-- **Hits:** inventory schema, medicine identifier resolution, ownership rules, audit logging, and web API integration when added.
-- **Does not hit:** the local demo store unless the PWA is explicitly migrated to these routes.
-
-## Surfaces
-
-| Surface | Role |
-|---|---|
-| Pharmacist API caller | Publishes and adjusts stock, answers pings; no current web caller |
-| Customer API caller | Searches stock and pings; no current web caller |
-| Supabase | Persists inventory and pings only when configured |
+Update schemas, migration SQL, API validation and ownership checks, web callers, API specs, map cards, and tracker. Keep photo paths private and resolve them through the signed-URL route.
 
 ## See
 
-- Objects: [`shared-contract.md`](../objects/shared-contract.md), [`api.md`](../objects/api.md), [`supabase-data.md`](../objects/supabase-data.md)
-- Source: [`apps/api/src/routes/stock.ts`](../../../apps/api/src/routes/stock.ts), [`apps/api/src/routes/pings.ts`](../../../apps/api/src/routes/pings.ts)
-- Status: [`Project Tracker.md`](../../../Project%20Tracker.md), rows C1-C4 and P1-P5
+- Objects: [`shared-contract.md`](../objects/shared-contract.md), [`api.md`](../objects/api.md), [`supabase-data.md`](../objects/supabase-data.md), [`web-pwa.md`](../objects/web-pwa.md)
+- Source: [`apps/api/src/routes/stock.ts`](../../../apps/api/src/routes/stock.ts), [`apps/api/src/routes/pings.ts`](../../../apps/api/src/routes/pings.ts), [`apps/api/src/routes/uploads.ts`](../../../apps/api/src/routes/uploads.ts)
+- Status: [`Project Tracker.md`](../../../Project%20Tracker.md)

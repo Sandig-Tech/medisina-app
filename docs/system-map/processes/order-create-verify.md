@@ -2,9 +2,9 @@
 type: process
 universe: live
 review: inspected
-reviewed-on: 2026-12-21
-revision: 0b35b0f+uncommitted
-implementation: API routes cover create, list, verify, rider accept, and delivery steps; the PWA does not call them, and nothing has been run against a live database.
+reviewed-on: 2026-12-24
+revision: 0011-atomic-stock
+implementation: Customer, pharmacist, and driver PWAs use the order API for create, verify, decline, accept, pre-pickup withdrawal, and delivery steps. The web submits the PIN at step 4. Live Supabase behavior remains unverified.
 consumes:
   - ../objects/shared-contract.md
   - ../objects/api.md
@@ -13,43 +13,28 @@ produces:
   - ../objects/supabase-data.md
 ---
 
-# API Order Lifecycle: Create, Verify, Dispatch, Deliver
+# Order lifecycle
 
-The API runs an order from a customer pre-order through pharmacist verification and rider delivery. The PWA does not use these routes yet, and the SQL has not been verified against a live database.
-
-## Input → Movement → Output
-
-Input: an authenticated request for the caller's role. Movement: each route changes the order only from the expected state and only for the people allowed to act on it. Output: an order row, plus a chat notice on rejection, and an audit attempt when Supabase is configured.
-
-## Why this shape
-
-Prescription items must be reviewed by a pharmacist before dispatch, and the delivery handoff needs a PIN. Those safety gates belong in the API and database-backed state, not only in UI state ([ADR-0007](../../adr/0007-api-ownership-and-order-rules.md)).
+The API owns order state from customer checkout through pharmacist review and driver delivery. The web store maps server responses to role-specific views.
 
 ## Steps
 
-1. `POST /api/orders` (customer) parses `CreateOrderRequest`, loads the inventory row, rejects a mismatched `pharmacy_id` or a quantity above `stock_count` (`409 INSUFFICIENT_STOCK`), and computes the total server-side with the 20% Senior/PWD estimate (`apps/api/src/routes/orders.ts:75-100`). It generates `order_number` and a 4-digit pickup PIN and inserts with status `pending_verification` (`:102-120`). Stock is checked, not reserved.
-2. `GET /api/orders` is scoped by role: customers see their own, pharmacists their botica's, riders the open queue (`verified`, unassigned) plus their own runs. Rider responses have `pickup_pin` and lock fields removed (`apps/api/src/routes/orders.ts:20-22`, `:40-71`).
-3. `POST /api/orders/:id/verify` (pharmacist/admin) checks the order belongs to the caller's botica, then sets `verified`, or `cancelled` with `reject_reason` (a reason is required to reject). The update only applies while the order is `pending_verification` (`409 BAD_STATE` otherwise). A rejection also posts a notice to the customer's pharmacist chat (`apps/api/src/routes/orders.ts:128-170`).
-4. `POST /api/orders/:id/accept` (driver) claims a `verified`, unassigned order in one conditional update, setting `driver_id`, status `dispatched`, step 2. A second rider gets `409 NOT_AVAILABLE` (`apps/api/src/routes/orders.ts:176-198`).
-5. `POST /api/orders/:id/step` (driver) lets only the assigned rider advance one step at a time. Step 3 requires the pickup PIN; five wrong PINs lock the order for 30 seconds (`PIN_STEP`, `MAX_PIN_ATTEMPTS`, `PIN_LOCK_MS` at `apps/api/src/routes/orders.ts:15-17`; `:202-263`). Step 4 sets `delivered`.
-6. The global audit middleware attempts to record each mutating request (`apps/api/src/index.ts:26`, `apps/api/src/middleware/audit.ts:12`).
+1. `POST /api/orders` calls `create_order_with_stock`, which locks the shelf row, re-checks availability, calculates the total on the server, inserts the order, and decrements `stock_count` in one transaction. The customer may upload a reseta image first; the order stores its private Storage path.
+2. `GET /api/orders` returns role-scoped orders. Customers see their orders, pharmacists see orders for their botica, and drivers see the open queue and their own runs.
+3. `POST /api/orders/:id/verify` lets the ordering botica verify or reject a pending order. A rejection stores its reason, returns the reserved units to the shelf in the same transaction, and posts a notice to the order's pharmacist chat.
+4. A driver can call `POST /api/orders/:id/decline` for an open ticket. The order remains available to other drivers and disappears from the declining driver's queue.
+5. `POST /api/orders/:id/accept` claims an available verified order and sets `delivery_step` to 1.
+6. Acceptance also writes an initial driver-to-customer chat message in the same database transaction. Before pickup, the assigned driver may withdraw with a required reason; the transaction releases the order to the queue, excludes it from that driver's queue, and stores the reason.
+7. The assigned driver advances through steps 2 (picked up), 3 (in transit), and 4 (delivered). Only step 4 requires the customer's four-digit PIN. Five incorrect attempts trigger a 30-second server lock.
+8. The customer, pharmacist, and assigned driver can use their authorized order chat channels. Ping chat is a separate pharmacist and customer thread before an order exists.
+9. Mutating requests pass through audit middleware. Check the live database before claiming the audit trail has been proven.
 
 ## If you change this
 
-- **Hits:** Rx policy, order request/record schemas, SQL columns from `0003`, audit behavior, which step needs the PIN, and customer/pharmacist/driver PWA flows when integrated.
-- **Does not hit:** the web demo's local PIN check, which is separate client-side logic and not a security control.
-
-## Surfaces
-
-| Surface | Role |
-|---|---|
-| Customer API | Creates and lists own orders |
-| Pharmacist API | Verification gate for their botica |
-| Driver API | Accepts and advances deliveries; never sees the PIN |
-| Web PWA | Still uses local demo state |
+Update shared order schemas, migration fields, API state checks, customer and driver call sites, API specs, system-map cards, and tracker. Preserve the rule that the driver never receives the pickup PIN.
 
 ## See
 
 - Objects: [`shared-contract.md`](../objects/shared-contract.md), [`api.md`](../objects/api.md), [`supabase-data.md`](../objects/supabase-data.md)
-- Product safety rules: [`Medisina concept note.md`](../../../Medisina%20concept%20note.md)
-- Source: [`apps/api/src/routes/orders.ts`](../../../apps/api/src/routes/orders.ts)
+- Product rules: [`Medisina concept note.md`](../../../Medisina%20concept%20note.md)
+- Source: [`apps/api/src/routes/orders.ts`](../../../apps/api/src/routes/orders.ts), [`apps/web/src/store/medisinaStore.tsx`](../../../apps/web/src/store/medisinaStore.tsx)

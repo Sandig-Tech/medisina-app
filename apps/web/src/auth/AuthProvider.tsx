@@ -13,6 +13,10 @@ export interface Profile {
   /** A pharmacist/driver sign-up still waiting for staff approval (the account works as a customer until then). */
   requested_role: 'pharmacist' | 'driver' | null;
   pharmacy: { id: string; name: string; is_verified: boolean } | null;
+  /** Customer profile fields (0005); null until saved in the profile panel. */
+  phone: string | null;
+  address: string | null;
+  caregiver_name: string | null;
 }
 
 export type AuthState =
@@ -22,9 +26,11 @@ export type AuthState =
   | { status: 'error'; message: string };
 
 interface AuthContextValue {
-  /** false when Supabase env vars are missing: the app runs in local-demo mode. */
+  /** False when Supabase environment variables are missing; the app shows setup instructions. */
   live: boolean;
   state: AuthState;
+  /** Applies a server-confirmed profile patch (e.g. after PATCH /me) to the cached copy. */
+  updateProfile: (patch: Partial<Profile>) => void;
   /** Resolves to an error message, or null on success (state then updates itself). */
   signIn: (email: string, password: string) => Promise<string | null>;
   /**
@@ -125,9 +131,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     })();
   }, [loadProfile]);
 
+  const updateProfile = useCallback((patch: Partial<Profile>) => {
+    setState((prev) =>
+      prev.status === 'signedIn' ? { ...prev, profile: { ...prev.profile, ...patch } } : prev
+    );
+  }, []);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ live: isLive, state, signIn, signUp, signOut, retry }),
-    [state, signIn, signUp, signOut, retry]
+    () => ({ live: isLive, state, updateProfile, signIn, signUp, signOut, retry }),
+    [state, updateProfile, signIn, signUp, signOut, retry]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

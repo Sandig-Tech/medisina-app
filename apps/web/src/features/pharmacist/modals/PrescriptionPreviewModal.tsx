@@ -1,5 +1,6 @@
 ﻿import React from 'react';
 import { ResetaOrder } from '../../../store/medisinaStore';
+import { SignedImage } from '../../shared/SignedImage';
 
 interface PrescriptionPreviewModalProps {
   order: ResetaOrder;
@@ -43,21 +44,35 @@ export const PrescriptionPreviewModal: React.FC<PrescriptionPreviewModalProps> =
 
       <div className="bg-surface-container-low border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
         <div className="flex items-center justify-between gap-gutter-sm">
-          <span className="font-label text-label-sm text-on-surface-variant">
-            Prescribing Physician
-          </span>
+          <span className="font-label text-label-sm text-on-surface-variant">Uploaded Reseta</span>
           {order.seniorDiscountApplied && (
             <span className="px-gutter-sm py-gutter-xs rounded-sm bg-secondary-container text-on-secondary-container font-label text-label-sm">
               Senior / PWD 20%
             </span>
           )}
         </div>
-        <p className="font-body text-body-md text-on-surface">{order.doctorInfo}</p>
+        <p className="font-body text-body-md text-on-surface">
+          {order.rxImageUrl
+            ? 'Photo on file — compare with the original at pickup.'
+            : 'No photo uploaded — original reseta required at pickup.'}
+        </p>
+        {order.rxImageUrl && (
+          <SignedImage
+            path={order.rxImageUrl}
+            alt={`Reseta photo for order ${order.orderNumber}`}
+            className="mt-gutter-sm w-full max-h-64 rounded-DEFAULT border border-outline-variant object-contain bg-surface-container-lowest"
+            fallback={
+              <p className="mt-gutter-sm font-label text-label-sm text-on-surface-variant">
+                Loading reseta photo…
+              </p>
+            }
+          />
+        )}
 
         <div className="border-t border-outline-variant pt-gutter-sm">
           <p className="font-label text-label-sm text-on-surface-variant">Patient</p>
           <p className="font-body text-body-md text-on-surface">
-            {order.patientName} ({order.customerId})
+            {order.patientName}
           </p>
         </div>
 

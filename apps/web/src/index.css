@@ -133,6 +133,12 @@
   --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
 }
 
+.money-amount {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 @layer base {
   .material-symbols-outlined {
     display: inline-block;

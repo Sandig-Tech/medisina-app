@@ -2,8 +2,8 @@
 type: process
 universe: live
 review: inspected
-reviewed-on: 2026-12-21
-revision: 0b35b0f+uncommitted
+reviewed-on: 2026-12-23
+revision: 0010-backend-store
 implementation: contributor workflow documented in docs/workflows/add-a-feature.md
 consumes:
   - ../objects/shared-contract.md
@@ -32,7 +32,9 @@ The order preserves one contract and one server write path. It prevents a UI-onl
 3. Add a new numbered SQL migration for persisted changes; enable and review RLS, remembering the API's service role bypasses it (`docs/workflows/add-a-feature.md:10-11`).
 4. Add API validation, authentication, per-row ownership checks, business logic, audit behavior, and domain logging (`docs/workflows/add-a-feature.md:13-23`).
 5. Implement the owning role feature, call the API through `src/lib/api.ts`, and keep cross-role UI shared through `features/shared/` (`docs/workflows/add-a-feature.md:25-29`).
-6. Run the documented type/build gates, smoke the affected surface, then update status, architecture records, and system-map cards (`docs/workflows/add-a-feature.md:31-42`).
+6. Run the documented type/build and behavior gates, smoke the affected surface, then update status, architecture records, and system-map cards (`docs/workflows/add-a-feature.md:31-42`).
+
+The web store has one business-data path. Do not add a local persistence or seed fallback when an API request fails. Keep synthetic records in unit-test fixtures only.
 
 ## If you change this
 

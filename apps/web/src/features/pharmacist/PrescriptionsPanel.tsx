@@ -1,6 +1,6 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ResetaOrder } from '../../store/medisinaStore';
-import { PRESCRIPTION_REJECTION_REASONS } from './constants';
+import { PRESCRIPTION_REJECTION_REASONS } from './formConstants';
 import { SearchFilterBar } from './SearchFilterBar';
 import { ActiveCustomerChat, PreOrderStatusFilter, SortOrder } from './types';
 
@@ -49,7 +49,6 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
         return (
           order.orderNumber.toLowerCase().includes(q) ||
           order.patientName.toLowerCase().includes(q) ||
-          order.customerId.toLowerCase().includes(q) ||
           order.medSummary.toLowerCase().includes(q)
         );
       })
@@ -107,9 +106,6 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                     <span className="font-headline text-title-md text-on-surface truncate">
                       {order.patientName}
                     </span>
-                    <span className="font-mono text-mono-sm text-on-surface-variant">
-                      {order.customerId}
-                    </span>
                   </div>
                 </div>
 
@@ -142,7 +138,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                       <strong className="text-on-surface">{order.patientName}</strong> ·{' '}
                       {order.seniorDiscountApplied ? 'Senior 20%' : 'Regular'}
                     </p>
-                    <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                    <span className="money-amount text-mono-md text-on-surface">
                       ₱{order.totalPrice.toFixed(2)}
                     </span>
                   </div>
@@ -165,7 +161,8 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                     </div>
                     <p className="font-label text-label-lg text-on-surface">{order.medSummary}</p>
                     <p className="font-body text-label-sm text-on-surface-variant">
-                      {order.doctorInfo}
+                      {order.caregiverName || order.patientName}
+                      {order.rxImageUrl ? ' · reseta photo on file' : ' · original reseta at pickup'}
                     </p>
                   </button>
 
@@ -240,6 +237,11 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                         customerId: order.customerId,
                         customerName: order.patientName,
                         contextLabel: `Reseta ${order.orderNumber} · ${order.medSummary}`,
+                        thread: {
+                          kind: 'order',
+                          orderId: order.id,
+                          channel: 'pharmacist_to_customer',
+                        },
                       })
                     }
                     className="min-h-[44px] w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container"

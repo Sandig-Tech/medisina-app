@@ -1,46 +1,98 @@
+import type { Context } from 'hono';
 import { Hono } from 'hono';
-import { ListMessagesQuery, SendMessageRequest } from '@medisina/shared';
+import { ChatChannel, ListMessagesQuery, SendMessageRequest } from '@medisina/shared';
 import { requireAuth } from '../middleware/auth';
 import { requireSupabase } from '../lib/supabase';
 import { dbError, fail, readBody } from '../lib/http';
-import { canUseThread } from '../lib/access';
+import { canUseThread, canUsePingThread, type OrderRef } from '../lib/access';
 
 /**
- * Order chat. Two isolated channels per order: pharmacist_to_customer and
- * driver_to_customer. Realtime delivery (B10) comes later; this is the
- * persistence + access-control half, so clients can poll until then.
+ * Chat. Two isolated channels per order (pharmacist_to_customer,
+ * driver_to_customer) plus one pharmacist_to_customer thread per stock ping,
+ * so a customer can talk to a botica before any order exists. Realtime
+ * delivery (B10) comes later; this is the persistence + access-control
+ * half, so clients poll until then.
  */
+
+type ThreadTarget =
+  | { kind: 'order'; order: OrderRef; orderId: string }
+  | { kind: 'ping'; pingId: string };
+
+/** Loads the thread's owning row and checks the caller may use it. */
+async function loadThread(
+  c: Context,
+  target: { order_id?: string; ping_id?: string },
+  channel: ChatChannel
+): Promise<{ ok: true; target: ThreadTarget } | { ok: false; res: Response }> {
+  const auth = c.get('auth');
+  const sb = requireSupabase();
+
+  if (target.order_id) {
+    const { data: order, error } = await sb
+      .from('orders_reservations')
+      .select('user_id, pharmacy_id, driver_id')
+      .eq('id', target.order_id)
+      .maybeSingle();
+    if (error) return { ok: false, res: dbError(c, error.message) };
+    if (!order) return { ok: false, res: fail(c, 404, 'NOT_FOUND', 'Order not found') };
+    if (!canUseThread(auth, order, channel)) return { ok: false, res: fail(c, 403, 'FORBIDDEN', 'Forbidden') };
+    return { ok: true, target: { kind: 'order', order, orderId: target.order_id } };
+  }
+
+  // Ping threads exist only on the pharmacist channel.
+  if (channel !== 'pharmacist_to_customer') {
+    return { ok: false, res: fail(c, 400, 'VALIDATION', 'Ping threads use the pharmacist channel') };
+  }
+  const { data: ping, error } = await sb
+    .from('stock_pings')
+    .select('id, user_id, store_inventory(pharmacy_id)')
+    .eq('id', target.ping_id!)
+    .maybeSingle();
+  if (error) return { ok: false, res: dbError(c, error.message) };
+  if (!ping) return { ok: false, res: fail(c, 404, 'NOT_FOUND', 'Ping not found') };
+  // supabase-js types the FK embed as an array even though it is many-to-one.
+  const inventory = Array.isArray(ping.store_inventory) ? ping.store_inventory[0] : ping.store_inventory;
+  if (!canUsePingThread(auth, { user_id: ping.user_id as string | null, store_inventory: inventory ?? null })) {
+    return { ok: false, res: fail(c, 403, 'FORBIDDEN', 'Forbidden') };
+  }
+  return { ok: true, target: { kind: 'ping', pingId: ping.id as string } };
+}
+
 export const messageRouter = new Hono()
   .use('*', requireAuth)
 
-  /** GET /messages?order_id=&channel= — oldest first. */
+  /**
+   * GET /messages?order_id=|ping_id=&channel= — oldest first, newest 200.
+   * `oldest_reached` is false when older history exists beyond the page.
+   */
   .get('/', async (c) => {
-    const auth = c.get('auth');
     const query = ListMessagesQuery.safeParse({
       order_id: c.req.query('order_id'),
+      ping_id: c.req.query('ping_id'),
       channel: c.req.query('channel'),
     });
-    if (!query.success) return fail(c, 400, 'VALIDATION', 'order_id and channel are required');
+    if (!query.success) return fail(c, 400, 'VALIDATION', 'order_id or ping_id and channel are required');
+
+    const loaded = await loadThread(c, query.data, query.data.channel);
+    if (!loaded.ok) return loaded.res;
 
     const sb = requireSupabase();
-    const { data: order, error: orderErr } = await sb
-      .from('orders_reservations')
-      .select('user_id, pharmacy_id, driver_id')
-      .eq('id', query.data.order_id)
-      .maybeSingle();
-    if (orderErr) return dbError(c, orderErr.message);
-    if (!order) return fail(c, 404, 'NOT_FOUND', 'Order not found');
-    if (!canUseThread(auth, order, query.data.channel)) return fail(c, 403, 'FORBIDDEN', 'Forbidden');
-
-    const { data, error } = await sb
-      .from('chat_messages')
-      .select('*')
-      .eq('order_id', query.data.order_id)
+    const byThread =
+      loaded.target.kind === 'order'
+        ? sb.from('chat_messages').select('*').eq('order_id', loaded.target.orderId)
+        : sb.from('chat_messages').select('*').eq('ping_id', loaded.target.pingId);
+    // Newest 200 first, then reversed: a long thread loses its oldest rows,
+    // never its latest messages. oldest_reached tells the client to page back.
+    const { data, error } = await byThread
       .eq('channel', query.data.channel)
-      .order('sent_at', { ascending: true })
+      .order('sent_at', { ascending: false })
       .limit(200);
     if (error) return dbError(c, error.message);
-    return c.json({ messages: data ?? [] });
+    const page = (data ?? []).slice().reverse();
+    return c.json({
+      messages: page,
+      oldest_reached: (data?.length ?? 0) < 200,
+    });
   })
 
   /** POST /messages — sender is always the JWT user, never the body. */
@@ -49,20 +101,15 @@ export const messageRouter = new Hono()
     const body = await readBody(c, SendMessageRequest);
     if (!body.ok) return body.res;
 
-    const sb = requireSupabase();
-    const { data: order, error: orderErr } = await sb
-      .from('orders_reservations')
-      .select('user_id, pharmacy_id, driver_id')
-      .eq('id', body.data.order_id)
-      .maybeSingle();
-    if (orderErr) return dbError(c, orderErr.message);
-    if (!order) return fail(c, 404, 'NOT_FOUND', 'Order not found');
-    if (!canUseThread(auth, order, body.data.channel)) return fail(c, 403, 'FORBIDDEN', 'Forbidden');
+    const loaded = await loadThread(c, body.data, body.data.channel);
+    if (!loaded.ok) return loaded.res;
 
+    const sb = requireSupabase();
     const { data, error } = await sb
       .from('chat_messages')
       .insert({
-        order_id: body.data.order_id,
+        order_id: loaded.target.kind === 'order' ? loaded.target.orderId : null,
+        ping_id: loaded.target.kind === 'ping' ? loaded.target.pingId : null,
         sender_id: auth.userId,
         channel: body.data.channel,
         message: body.data.message,

@@ -1,11 +1,10 @@
 import React from 'react';
-import type { ResetaOrder, StockItem } from '../../store/medisinaStore';
+import type { ResetaOrder } from '../../store/medisinaStore';
 
 interface HomePanelProps {
   name: string;
   searchQuery: string;
   activeOrder?: ResetaOrder;
-  featuredMedicine?: StockItem;
   onSearchChange: (query: string) => void;
   onOpenMedicines: () => void;
   onOpenOrders: () => void;
@@ -15,14 +14,13 @@ export const HomePanel: React.FC<HomePanelProps> = ({
   name,
   searchQuery,
   activeOrder,
-  featuredMedicine,
   onSearchChange,
   onOpenMedicines,
   onOpenOrders,
 }) => (
   <div role="tabpanel" className="flex flex-col gap-gutter-lg">
     <div>
-      <p className="font-body text-body-md text-on-surface-variant">Sayre Highway · Bukidnon</p>
+      <p className="font-body text-body-md text-on-surface-variant">Medicine and pharmacy listings</p>
       <h2 className="mt-1 font-display text-headline-lg text-on-surface">Good day, {name.split(' ')[0]}</h2>
     </div>
 
@@ -58,34 +56,5 @@ export const HomePanel: React.FC<HomePanelProps> = ({
       </button>
     )}
 
-    <section aria-labelledby="local-offer-title" className="overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest">
-      <div className="grid min-h-36 place-items-center bg-surface-container-high text-primary">
-        <div className="text-center">
-          <span className="material-symbols-outlined text-[40px]" aria-hidden="true">local_pharmacy</span>
-          <p className="font-label text-label-sm">Local offer image placeholder</p>
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-gutter-md p-gutter-md">
-        <div>
-          <h3 id="local-offer-title" className="font-headline text-title-md text-on-surface">Offers from nearby pharmacies</h3>
-          <p className="mt-1 font-body text-label-sm text-on-surface-variant">{featuredMedicine ? `See ${featuredMedicine.boticaName} and other local listings.` : 'Browse local medicine listings.'}</p>
-        </div>
-        <button type="button" onClick={onOpenMedicines} className="min-h-[44px] shrink-0 rounded-md bg-primary px-gutter-md font-label text-label-sm text-on-primary">Browse</button>
-      </div>
-    </section>
-
-    <section aria-labelledby="medicine-learning-title" className="overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest">
-      <div className="grid min-h-32 place-items-center bg-surface-container-high text-secondary">
-        <div className="text-center">
-          <span className="material-symbols-outlined text-[36px]" aria-hidden="true">health_and_safety</span>
-          <p className="font-label text-label-sm">Medicine education image placeholder</p>
-        </div>
-      </div>
-      <div className="p-gutter-md">
-        <h3 id="medicine-learning-title" className="font-headline text-title-md text-on-surface">Medicine education</h3>
-        <p className="mt-1 font-body text-label-sm text-on-surface-variant">Pharmacist-reviewed guidance will appear here. Follow your prescription and ask a pharmacist if you have questions.</p>
-        <span className="mt-gutter-sm inline-flex rounded-full bg-warning-container px-gutter-sm py-gutter-xs font-label text-label-sm text-on-warning-container">Content placeholder</span>
-      </div>
-    </section>
   </div>
 );

@@ -1,11 +1,11 @@
 import React from 'react';
-import { DRIVER_NAME } from './constants';
 
 interface DriverHeaderProps {
+  name: string;
   deliveryStep?: number;
 }
 
-export const DriverHeader: React.FC<DriverHeaderProps> = ({ deliveryStep }) => (
+export const DriverHeader: React.FC<DriverHeaderProps> = ({ name, deliveryStep }) => (
   <header className="sticky top-0 z-10 bg-surface-container-lowest border-b border-outline-variant px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
     <div className="flex items-center gap-gutter-sm min-w-0">
       <div className="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
@@ -15,10 +15,10 @@ export const DriverHeader: React.FC<DriverHeaderProps> = ({ deliveryStep }) => (
       </div>
       <div className="min-w-0">
         <h2 className="font-headline text-title-md text-on-surface truncate">
-          {DRIVER_NAME} · Rider
+          {name} · Rider
         </h2>
         <p className="font-body text-label-sm text-on-surface-variant truncate">
-          Sayre Hwy Corridor · Active Shift
+          Delivery queue and assigned orders
         </p>
       </div>
     </div>

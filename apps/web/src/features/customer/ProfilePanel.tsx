@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { DemoCustomerProfile, ResetaOrder } from '../../store/medisinaStore';
+import type { CustomerProfile, ResetaOrder } from '../../store/medisinaStore';
+import { displayOrderNumber } from '../../store/mappers';
 
 type ProfileSection = 'details' | 'orders';
 type OrderFilter = 'recent' | 'completed' | 'not-completed';
@@ -14,11 +15,11 @@ const orderStatus = (order: ResetaOrder) => {
 };
 
 export const ProfilePanel: React.FC<{
-  profile: DemoCustomerProfile;
+  profile: CustomerProfile;
   orders: ResetaOrder[];
   initialSection?: ProfileSection;
   onSectionChange?: (section: ProfileSection) => void;
-  onSave: (profile: DemoCustomerProfile) => void;
+  onSave: (profile: CustomerProfile) => void;
   onLogout: () => void;
 }> = ({ profile, orders, initialSection = 'details', onSectionChange, onSave, onLogout }) => {
   const [section, setSection] = useState<ProfileSection>(initialSection);
@@ -40,7 +41,7 @@ export const ProfilePanel: React.FC<{
     return order.deliveryStep !== 4 && order.rxStatus !== 'rejected';
   }), [filter, orders]);
 
-  const update = (key: keyof DemoCustomerProfile, value: string) => {
+  const update = (key: keyof CustomerProfile, value: string) => {
     setSaved(false);
     setDraft((previous) => ({ ...previous, [key]: value }));
   };
@@ -99,19 +100,9 @@ export const ProfilePanel: React.FC<{
             Delivery address
             <input value={draft.address} onChange={(event) => update('address', event.target.value)} autoComplete="street-address" className="min-h-[48px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface" />
           </label>
-          <div className="grid grid-cols-2 gap-gutter-sm">
-            <label className="flex min-w-0 flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
-              Date of birth
-              <input type="date" value={draft.dateOfBirth ?? ''} onChange={(event) => update('dateOfBirth', event.target.value)} className="min-h-[48px] min-w-0 rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-body text-body-md text-on-surface" />
-            </label>
-            <label className="flex min-w-0 flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
-              Barangay
-              <input value={draft.barangay ?? ''} onChange={(event) => update('barangay', event.target.value)} className="min-h-[48px] min-w-0 rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-body text-body-md text-on-surface" />
-            </label>
-          </div>
-          <p className="rounded-md bg-warning-container p-gutter-sm font-body text-label-sm text-on-warning-container">Demo profile details are stored in this browser. Do not enter real health or identity information.</p>
+          <p className="rounded-md bg-warning-container p-gutter-sm font-body text-label-sm text-on-warning-container">Profile details save to your account. Do not enter real health or identity information.</p>
           <button type="submit" className="min-h-[48px] rounded-md bg-primary px-gutter-lg font-label text-label-lg text-on-primary">Save profile</button>
-          {saved && <p role="status" className="font-label text-label-sm text-secondary">Profile saved on this device.</p>}
+          {saved && <p role="status" className="font-label text-label-sm text-secondary">Profile saved.</p>}
           <button type="button" onClick={onLogout} className="min-h-[44px] rounded-md border border-outline-variant font-label text-label-sm text-on-surface">Sign out</button>
         </form>
       ) : (
@@ -136,14 +127,16 @@ export const ProfilePanel: React.FC<{
             <article key={order.id} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md">
               <div className="flex items-start justify-between gap-gutter-sm">
                 <div className="min-w-0">
-                  <h3 className="font-headline text-title-md text-on-surface">{order.orderNumber}</h3>
+                  <h3 title={order.orderNumber} className="font-headline text-title-md text-on-surface">
+                    {displayOrderNumber(order.orderNumber)}
+                  </h3>
                   <p className="mt-1 font-body text-body-md text-on-surface-variant">{order.shortMed}</p>
                   <p className="mt-1 font-label text-label-sm text-secondary">{orderStatus(order)}</p>
                 </div>
-                <span className="shrink-0 font-mono text-mono-md text-primary">₱{order.totalPrice.toFixed(2)}</span>
+                <span className="shrink-0 money-amount text-mono-md text-primary">₱{order.totalPrice.toFixed(2)}</span>
               </div>
               {order.deliveryStep === 4 && (
-                <button type="button" onClick={() => setReceiptOrder(order)} className="mt-gutter-md min-h-[44px] w-full rounded-md border border-outline-variant font-label text-label-sm text-primary">View demo receipt</button>
+                <button type="button" onClick={() => setReceiptOrder(order)} className="mt-gutter-md min-h-[44px] w-full rounded-md border border-outline-variant font-label text-label-sm text-primary">View receipt</button>
               )}
             </article>
           ))}
@@ -155,8 +148,10 @@ export const ProfilePanel: React.FC<{
           <section className="w-full max-w-sm rounded-lg bg-surface-container-lowest p-gutter-lg shadow-xl">
             <div className="flex items-start justify-between gap-gutter-sm">
               <div>
-                <p className="font-label text-label-sm uppercase tracking-wide text-primary">Demo receipt</p>
-                <h2 id="receipt-title" className="mt-1 font-display text-headline-md text-on-surface">{receiptOrder.orderNumber}</h2>
+                <p className="font-label text-label-sm uppercase tracking-wide text-primary">Receipt</p>
+                <h2 id="receipt-title" title={receiptOrder.orderNumber} className="mt-1 font-display text-headline-md text-on-surface">
+                  {displayOrderNumber(receiptOrder.orderNumber)}
+                </h2>
               </div>
               <button type="button" aria-label="Close receipt" onClick={() => setReceiptOrder(null)} className="grid size-11 place-items-center rounded-md border border-outline-variant"><span className="material-symbols-outlined" aria-hidden="true">close</span></button>
             </div>
@@ -164,9 +159,9 @@ export const ProfilePanel: React.FC<{
               <div className="flex justify-between gap-gutter-md"><dt>Pharmacy</dt><dd className="text-right">{receiptOrder.boticaName}</dd></div>
               <div className="flex justify-between gap-gutter-md"><dt>Medicine</dt><dd className="text-right">{receiptOrder.medSummary}</dd></div>
               <div className="flex justify-between gap-gutter-md"><dt>Payment</dt><dd className="text-right">{receiptOrder.paymentNote}</dd></div>
-              <div className="flex justify-between gap-gutter-md font-label"><dt>Total</dt><dd>₱{receiptOrder.totalPrice.toFixed(2)}</dd></div>
+              <div className="flex justify-between gap-gutter-md font-label"><dt>Total</dt><dd className="money-amount">₱{receiptOrder.totalPrice.toFixed(2)}</dd></div>
             </dl>
-            <p className="mt-gutter-md font-body text-label-sm text-on-surface-variant">For demo review only. This is not an official tax receipt.</p>
+            <p className="mt-gutter-md font-body text-label-sm text-on-surface-variant">Record preview only. This is not an official tax receipt.</p>
             <button type="button" onClick={() => setReceiptOrder(null)} className="mt-gutter-lg min-h-[48px] w-full rounded-md bg-primary font-label text-label-lg text-on-primary">Done</button>
           </section>
         </div>

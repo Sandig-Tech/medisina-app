@@ -19,7 +19,7 @@ This is the ICM **System Map** for the Medisina monorepo. It indexes the nouns (
 
 ## Revision note
 
-Reviewed on 2026-12-18 against monorepo import commit `7c26fb1`. On 2026-12-21 the API, shared-contract, data, web, stock, order, and feature-change cards were rechecked and the sign-in card added, against commit `0b35b0f` plus uncommitted local changes (recorded as `0b35b0f+uncommitted`). Recheck every load-bearing claim against source before a change.
+Reviewed on 2026-12-23 against source changes for ADR-0010. The API, shared-contract, Supabase data, web, stock, and order cards now describe the API-backed store, private uploads, ping threads, driver declines, and step-4 PIN check. The live database and Vercel deployment remain unverified. Recheck every load-bearing claim against source before a change.
 
 ## Ownership
 

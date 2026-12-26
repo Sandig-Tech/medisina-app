@@ -2,8 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
-import {VitePWA} from 'vite-plugin-pwa';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
@@ -96,7 +96,7 @@ export default defineConfig(() => {
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+            fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
           }
         },
       },
@@ -113,6 +113,8 @@ export default defineConfig(() => {
       },
     },
     server: {
+      // FIXME: workaround/quick duck-tape human fix: this should be stored on .env
+      allowedHosts: ["http://localhost:8787", "d4f9-120-28-194-179.ngrok-free.app"],
       // Local dev: call the API same-origin (no CORS). Production uses VITE_API_URL.
       proxy: { '/api': 'http://localhost:8787' },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

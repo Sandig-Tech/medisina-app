@@ -3,51 +3,42 @@ type: object
 cluster: data
 universe: live
 review: inspected
-reviewed-on: 2026-12-21
-revision: 0b35b0f+uncommitted
+reviewed-on: 2026-12-23
+revision: 0010-backend-store
 entity: supabase/migrations
-implementation: Four migrations exist (0001-0004). Provisioning a live Supabase project is not confirmed in this workspace; the trigger logic in 0002/0004 was tested in an in-process Postgres, the rest is untested SQL.
+implementation: Six migrations define app tables, role setup, API fields, driver declines and run withdrawals, ping chat threads, and the private uploads bucket. A new database contains no sample accounts or business rows. The live project has not been provisioned or verified in this workspace.
 ---
 
-# Supabase Data
+# Supabase data
 
-`supabase/migrations/` defines the PostgreSQL/PostGIS tables, constraints, indexes, auth trigger, and RLS policies. Apply them in order.
-
-## Why this shape
-
-SQL is the persistence source of truth for relational constraints and RLS. The API is the write boundary and uses the service-role key, which bypasses RLS, so ownership is enforced in the API ([ADR-0007](../../adr/0007-api-ownership-and-order-rules.md)). The shared Zod schema is maintained separately.
+`supabase/migrations/` defines PostgreSQL and PostGIS tables, constraints, indexes, auth triggers, RLS policies, and private Storage. The API uses the service-role key for all business data. The web app does not access tables or Storage directly.
 
 ## Shape
 
-- `0001_init.sql` defines users, pharmacies, medicines, inventory, pings, orders, chats, medication schedules, and audit logs (`supabase/migrations/0001_init.sql:16-116`). RLS is enabled on all of them with select-only policies (`:118-140`). There is no insert or update policy on `users`, so a browser client cannot change its own role.
-- `0002_auth_link.sql` makes `medicines.dosage_strength` and `form` nullable and adds the `handle_new_user` trigger, which creates a `users` row when a Supabase Auth user is created (`supabase/migrations/0002_auth_link.sql`).
-- `0003_api_routes.sql` adds what the routes need: `users.pharmacy_id`, generated `pharmacies.lat`/`lng`, `pharmacies.sms_fallback_active`, `stock_pings.user_id`, order columns (`inventory_id`, `quantity`, `senior_discount`, `reject_reason`, `pin_attempts`, `pin_locked_until`), reminder `status`/`snoozed_until`, indexes, and an own-pings select policy (`supabase/migrations/0003_api_routes.sql:7-49`). The generated `lat`/`lng` expressions are untested; if Postgres rejects them, replace with a view or plain columns.
-- `0004_requested_role.sql` adds `users.requested_role` (only `pharmacist` or `driver`) and replaces the trigger so signup metadata can only request those roles (`supabase/migrations/0004_requested_role.sql:13-29`). The approval SQL is in its header ([ADR-0006](../../adr/0006-role-requests-approved-by-staff.md)).
-- The API client uses the service-role key (`apps/api/src/lib/supabase.ts:68`); service-role calls bypass RLS. Do not claim these policies enforce authorization for API writes.
-- Realtime would need RLS policies for the other participants of a row (for example, pharmacists reading their botica's orders). Those policies do not exist.
+- `0001_init.sql` defines users, pharmacies, medicines, inventory, pings, orders, chat messages, medication schedules, and audit logs.
+- `0002_auth_link.sql` adds the user profile trigger for Supabase Auth.
+- `0003_api_routes.sql` adds fields required by API routes, including pharmacy links, order delivery state, and reminder state.
+- `0004_requested_role.sql` stores pharmacist and driver role requests for staff approval.
+- `0005_backend_storage.sql` adds declined-driver IDs, a `ping_id` parent for ad-hoc chat threads, profile fields, and the private `medisina-uploads` bucket.
+- `0006_driver_run_withdrawals.sql` stores pre-pickup withdrawal reasons and defines atomic accept/withdraw functions; accept creates the initial driver chat message in the same transaction.
+- `0007_stock_reservation.sql` defines atomic stock functions: `create_order_with_stock` locks the shelf row and inserts the order with the decrement in one transaction, `reject_order_with_restock` releases the reservation with the status change, `adjust_stock_count` applies a delta, and `publish_stock` resolves or creates the catalog row and upserts the shelf row under an advisory lock on the medicine name. All four are `security definer`, granted only to `service_role`.
+- Development walkthroughs use real accounts registered through Supabase Auth and real, staff-approved pharmacy records.
+- Synthetic data is limited to unit-test fixtures and is not loaded by the app or database migrations.
+- RLS is defense in depth. The service-role key bypasses RLS, so API handlers enforce ownership.
+- Checked-in SQL is not an applied migration. The live database, Storage permissions, and API access checks remain unverified until a project is provisioned.
 
 ## Connected to
 
-- **owns:** relational tables, constraints, indexes, the auth-link trigger, and database RLS policies.
-- **owned-by:** product records and privacy constraints in the concept note and architecture ADRs.
-- **joins:** `shared-contract.md` through manually mirrored columns; `api.md` through server-side queries.
-- **looks-like-but-is-not:** checked-in SQL is not an applied migration, live database, or proof that production access controls work.
+- **owns:** persisted records, constraints, auth profile creation, RLS, and private object storage.
+- **owned-by:** product and privacy rules in the concept note and API authorization logic.
+- **joins:** [`shared-contract.md`](./shared-contract.md) and [`api.md`](./api.md).
+- **looks-like-but-is-not:** checked-in migrations define an empty application schema; they do not create user accounts or sample business records.
 
 ## If you change this
 
-- **Hits:** API reads/writes, shared record/request shapes, RLS review, the trigger, and tracker provisioning status. Add a new numbered migration; never edit an applied one.
-- **Does not hit:** generated TypeScript types; the repo has no SQL-to-Zod generator.
-
-## Surfaces
-
-| Surface | Role |
-|---|---|
-| `apps/api` | Server-side persistence caller |
-| Supabase Auth | Creates `auth.users`; the trigger mirrors each into `public.users` |
-| Supabase project | Not confirmed provisioned in this workspace |
-| Web PWA | Signs in through Supabase Auth; no direct table access |
+Add a numbered migration. Update `packages/shared`, API routes, API specs, system-map cards, and the tracker. Do not edit an applied migration. Review object access and signed URL ownership when changing Storage.
 
 ## See
 
 - Source: [`supabase/migrations/`](../../../supabase/migrations/), [`apps/api/src/lib/supabase.ts`](../../../apps/api/src/lib/supabase.ts)
-- Decisions: [`ADR-0003`](../../adr/0003-supabase.md), [`ADR-0006`](../../adr/0006-role-requests-approved-by-staff.md), [`ADR-0007`](../../adr/0007-api-ownership-and-order-rules.md)
+- Decisions: [ADR-0003](../../adr/0003-supabase.md), [ADR-0010](../../adr/0010-api-single-store.md)
