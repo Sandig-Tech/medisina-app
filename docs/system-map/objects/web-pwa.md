@@ -20,6 +20,7 @@ The customer, pharmacist, and driver interfaces are separate feature slices insi
 - `src/lib/api.ts` attaches the session token to API calls, supports cancellation for stale search requests, uploads image files, and resolves private storage paths to signed URLs.
 - `src/store/medisinaStore.tsx` loads stock, pings, orders, and reminders through the API. Actions call API routes and update in-memory state. `refresh()` reloads lists without reloading `/me`.
 - `src/store/mappers.ts` converts database rows to display types and maps order or ping IDs to chat thread keys and query parameters.
+- `src/hooks/useThreadRealtime.ts` subscribes to the open chat thread, merges new messages by ID, and refetches after each subscribe ([ADR-0015](../../adr/0015-realtime-chat-delivery.md)).
 - `src/features/shared/SignedImage.tsx` resolves private image paths through the API.
 - Synthetic records are defined only inside unit-test files. Production UI state and a new database start empty.
 - Customer and pharmacist stock searches call `GET /api/stock?q=...` after a debounce. The API scopes pharmacist results to the linked verified botica. Drivers do not request stock.
@@ -31,7 +32,7 @@ The customer, pharmacist, and driver interfaces are separate feature slices insi
 - The customer order strip keeps the order/patient selector compact; status, medicine, and delivery PIN follow the selected order. Order references are shortened for display, while the full server value remains intact.
 - Delivery completes only with the customer's PIN. The driver's Active trip view has an **Ask customer to have pickup PIN ready** button that sends a preset chat message (`buildPinRequestMessage`) to the order's `driver_to_customer` thread with a 30-second per-order cooldown. The customer sees the PIN on the active-order card and in the Rider Chat header as a client-side display only, never as a chat message. PIN entry at step 4 remains the completion path and the server enforces its lockout. There is no customer confirmation card and no confirmation-driven order polling ([ADR-0014](../../adr/0014-pin-only-delivery-confirmation.md)). Driver and customer order chats remain separated by order and use server-backed data.
 - The API is unavailable or not configured: lists stay empty and each role workspace shows an error with Retry. Offline mutations fail visibly and are not queued.
-- The app has no `localStorage` business-data persistence or `BroadcastChannel` sync. Tabs and devices see changes after refresh.
+- The app has no `localStorage` business-data persistence or `BroadcastChannel` sync. Open chats update live; other changes appear on the next refresh.
 - Customer, pharmacist, and driver role screens live in `src/features/{customer,pharmacist,driver}/`. Shared UI lives in `src/features/shared/`.
 
 ## Connected to

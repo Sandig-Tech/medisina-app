@@ -26,13 +26,14 @@ flowchart LR
   subgraph Data["Supabase"]
     DB[(PostgreSQL + PostGIS<br/>RLS)]
     ST[(Storage<br/>reseta · stock photos)]
-    RT[(Realtime<br/>chat · pings)]
+    RT[(Realtime<br/>chat)]
     PUSH[Web Push / SMS]
   end
 
   C & P & D --> SW --> LOG --> AUTH --> VAL --> BIZ --> AUD --> DB
   BIZ --> ST
-  BIZ --> RT
+  DB -->|chat trigger| RT
+  RT -->|private channel| C & P & D
   BIZ --> PUSH
 ```
 
@@ -83,7 +84,7 @@ store/                     API-backed business data and in-memory view state
 
 ## 5. Data model
 
-Nine core tables — full DDL and RLS in `supabase/migrations/0001_init.sql`, extended by `0002_auth_link.sql` (auth trigger), `0003_api_routes.sql` (API columns), `0004_requested_role.sql` (role requests), `0005_backend_storage.sql` (chat threads, declines, profile fields, and private uploads), `0006_driver_run_withdrawals.sql` (a tenth table for withdrawal reason history and atomic driver actions), `0007_stock_reservation.sql` (atomic stock reservation, rejection restock, delta adjustment, and publication functions), and `0008_delivery_confirmation.sql` (legacy two-method confirmation schema kept for compatibility plus audited manual stuck-run recovery). The Zod package mirrors core records and route payloads in `packages/shared/src/schemas.ts`:
+Nine core tables — full DDL and RLS in `supabase/migrations/0001_init.sql`, extended by `0002_auth_link.sql` (auth trigger), `0003_api_routes.sql` (API columns), `0004_requested_role.sql` (role requests), `0005_backend_storage.sql` (chat threads, declines, profile fields, and private uploads), `0006_driver_run_withdrawals.sql` (a tenth table for withdrawal reason history and atomic driver actions), `0007_stock_reservation.sql` (atomic stock reservation, rejection restock, delta adjustment, and publication functions), and `0008_delivery_confirmation.sql` (legacy two-method confirmation schema kept for compatibility plus audited manual stuck-run recovery), and `0009_chat_realtime.sql` (private chat broadcasts). The Zod package mirrors core records and route payloads in `packages/shared/src/schemas.ts`:
 
 `users`, `pharmacies`, `medicines`, `store_inventory`, `stock_pings`, `orders_reservations`, `chat_messages`, `medication_schedules`, `audit_logs`
 
@@ -115,7 +116,7 @@ Nine core tables — full DDL and RLS in `supabase/migrations/0001_init.sql`, ex
 | Env | Supabase | Notes |
 | :-- | :-- | :-- |
 | Local dev without backend | not required | API boots, `/api/health` reports `not_configured`; web app shows setup instructions and no role workspace |
-| Local dev with backend | real project | apply migrations `0001`–`0008`; register real accounts and have staff approve/link verified pharmacy accounts; set both `.env` files; Vite proxies `/api` to the API |
+| Local dev with backend | real project | apply migrations `0001`–`0009`; register real accounts and have staff approve/link verified pharmacy accounts; set both `.env` files; Vite proxies `/api` to the API |
 | Staging and production | real project | deploy `apps/web` and `apps/api` as separate Vercel projects; set `VITE_API_URL` and `ALLOWED_ORIGINS` to the matching origins; keep service-role credentials in API environment only |
 
 Environment variables, setup steps, and troubleshooting are in [`workflows/run-the-app.md`](./workflows/run-the-app.md).

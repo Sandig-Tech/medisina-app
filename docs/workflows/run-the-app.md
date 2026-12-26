@@ -23,7 +23,7 @@ To start the API in a second terminal, run `npm.cmd run dev:api`. Check `http://
 ## Connect a Supabase project
 
 1. Create a development project in Supabase.
-2. Apply `0001_init.sql` through `0008_delivery_confirmation.sql` in order. Use the SQL editor or `supabase db push`.
+2. Apply `0001_init.sql` through `0009_chat_realtime.sql` in order. Use the SQL editor or `supabase db push`.
 3. Copy `apps/api/.env.example` to `apps/api/.env`. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from Supabase Project Settings. Keep the service-role key on the server. Set `ALLOWED_ORIGINS` to a comma-separated list of browser origins. For local Vite proxy use, leave it empty.
 4. Copy `apps/web/.env.example` to `apps/web/.env`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Use only the anon key in the web app. Leave `VITE_API_URL` empty locally because Vite proxies `/api` to `localhost:8787`.
 5. In Supabase Authentication settings, add `http://localhost:3000` to Redirect URLs. For a development project, configure email confirmation to match your test process.
@@ -71,7 +71,7 @@ Create two Vercel projects from the repository. Set the root directory for each 
 
 Hono's Vercel guide supports zero-configuration setup when `src/index.ts` exports the Hono app as the default export. `apps/api/src/index.ts` already does this, so no API `vercel.json` is required. In the API project settings, enable **Include source files outside of the Root Directory** so the build can read the root npm workspace and `packages/shared` ([Vercel monorepo docs](https://vercel.com/docs/monorepos/monorepo-faq#are-shared-packages-supported)). Set `VITE_API_URL` to the API project's origin, without a trailing `/api`. Set `ALLOWED_ORIGINS` to the web project's full origin, such as `https://medisina-web.vercel.app`.
 
-Apply migrations `0001` through `0008` to the production Supabase project. Add the web origin to Supabase Authentication Redirect URLs. Redeploy after changing Vercel environment values. See the [Hono Vercel deployment guide](https://hono.dev/docs/getting-started/vercel).
+Apply migrations `0001` through `0009` to the production Supabase project. Add the web origin to Supabase Authentication Redirect URLs. Redeploy after changing Vercel environment values. See the [Hono Vercel deployment guide](https://hono.dev/docs/getting-started/vercel).
 
 Vercel and live Supabase behavior have not been verified in this workspace because no Supabase project is provisioned.
 
@@ -83,7 +83,7 @@ For an exceptional stuck delivery at step 3, follow the [delivery confirmation s
 - Register and sign in through the web app. Confirm that the API logs `GET /api/me` with status `200`.
 - Search for a medicine. Confirm that the browser sends `GET /api/stock?q=...` and the API returns inventory from the database.
 - Sign in as a pharmacist and search inventory. Confirm the API limits the response to the linked verified pharmacy.
-- Chat messages load when you open a thread.
+- Open chat threads receive new messages live over Supabase Realtime (migration `0009`). If they do not, check the browser console for `chat realtime:` warnings.
 - In the browser console, call an authenticated route with the API client:
 
 ```js

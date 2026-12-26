@@ -4,6 +4,10 @@
 
 Keep the database and API authoritative while making chat and role workspaces update promptly. Deliver live events without adding a second write path or persistent client copies of patient, order, or inventory data.
 
+## Status
+
+Live chat delivery shipped ([ADR-0015](adr/0015-realtime-chat-delivery.md)). The findings below describe the app before that change. Retry-safe sends, order and stock events, and live verification are still open.
+
 ## Current findings
 
 - `apps/web/src/store/medisinaStore.tsx` keeps API results in memory. It does not persist business records to `localStorage` or IndexedDB.
@@ -68,11 +72,11 @@ Do not add end-to-end encryption as a transport patch. The service must let the 
 ### Phase 3: Add private realtime events
 
 - [ ] Use private Supabase Realtime Broadcast channels. Start with active chat threads and order queue changes.
-- [ ] Emit chat events from the committed database write path. Do not publish before persistence succeeds.
-- [ ] Add Realtime Authorization policies that match the API's order-thread and ping-thread ownership rules. The current `chat_messages` RLS policy only allows a sender to select their own rows, so it does not authorize the other participant to receive Postgres Changes directly.
+- [x] Emit chat events from the committed database write path. Do not publish before persistence succeeds.
+- [x] Add Realtime Authorization policies that match the API's order-thread and ping-thread ownership rules. The current `chat_messages` RLS policy only allows a sender to select their own rows, so it does not authorize the other participant to receive Postgres Changes directly.
 - [ ] Include only fields each authorized participant may see. Never broadcast an entire order row because it contains fields such as `pickup_pin` and patient details.
-- [ ] On a chat event, merge the persisted message by ID. On order, stock, or ping events, refetch the affected data through the API.
-- [ ] Subscribe when the relevant screen opens and unsubscribe when it closes or the user signs out.
+- [x] On a chat event, merge the persisted message by ID. On order, stock, or ping events, refetch the affected data through the API.
+- [x] Subscribe when the relevant screen opens and unsubscribe when it closes or the user signs out.
 - [ ] Handle token refresh, connection state, exponential reconnect delay, duplicate events, and catch-up after reconnect.
 - [ ] Add no polling fallback unless live measurements show it is needed. If a fallback is needed, use visibility-aware backoff and stop polling while the tab is hidden.
 

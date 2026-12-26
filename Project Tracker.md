@@ -26,7 +26,7 @@
 | Monorepo restructure | Done | `apps/`+`packages/` layout, lint+build green | Moved from `Medisina-App/` → `apps/web/`, feature-sliced |
 | Shared contract (`packages/shared`) | Done | Zod schemas for 8 core records + route payloads compile | Client⇄API boundary defined |
 | Thin API scaffold (`apps/api`) | Done | Hono app boots; auth/audit/validate wired | Routes: health, me, stock, orders, pings, messages, reminders, pharmacies. Request logging with `LOG_LEVEL`. Exercised only against a fake Supabase |
-| SQL schema + RLS | Done | Migrations `0001`–`0008` define core tables plus driver withdrawal history, RLS, the auth trigger, API columns, role requests, checkout/chat/uploads columns, atomic driver actions, stock reservations, and two-method delivery confirmation | Migrations are checked in, but no live project is confirmed |
+| SQL schema + RLS | Done | Migrations `0001`–`0009` define core tables plus driver withdrawal history, RLS, the auth trigger, API columns, role requests, checkout/chat/uploads columns, atomic driver actions, stock reservations, and two-method delivery confirmation, and chat broadcasts (`0009`) | Migrations are checked in, but no live project is confirmed |
 | Agent context docs | Done | Root router, cross-agent pointers, Pstack, ICM system map, architecture, glossary, ADRs, workflows | Task-based read paths; current code distinguished from target design |
 | UI redesign and authenticated cross-role flow | Partial | Role-specific mobile UI, checkout/order flow, pharmacist verification, driver PIN handoff | Implemented and browser-walked; live auth, cross-device Realtime, and the blank-database walkthrough remain unverified. See [`docs/sandbox-demo.md`](./docs/sandbox-demo.md) |
 | Web: Customer interface | Partial | Customer flows backed by authenticated API and persistent data | 5-tab bottom nav (Home, Medicines, Orders, Chats, Profile; Reminders is a Profile section alongside My profile and Orders, and checkout success lands on Orders). Store is API-backed end to end (search, ping, preorder + reseta upload, chat threads, reminders, profile); needs a live-project pass |
@@ -41,7 +41,7 @@
 | Compliance (FDA / RA 10173) | Missing | Written review + audit path proven | Code hooks exist (audit middleware) |
 | Pilot (6–8 boticas, Maramag) | Missing | 30-day pilot run | Pre-sales not started |
 
-**Biggest gap overall:** no live Supabase project has been provisioned (B7). The web store reads and writes only through the API (ADR-0010), but routes, migrations, Storage access, and role flows have not been verified against a live project. Apply migrations `0001` through `0008`, register real accounts, and have staff approve a verified pharmacy and its users. The database starts without sample accounts or business records.
+**Biggest gap overall:** no live Supabase project has been provisioned (B7). The web store reads and writes only through the API (ADR-0010), but routes, migrations, Storage access, and role flows have not been verified against a live project. Apply migrations `0001` through `0009`, register real accounts, and have staff approve a verified pharmacy and its users. The database starts without sample accounts or business records.
 
 **Quality follow-up:** [`docs/backend-waiting-quality-plan.md`](./docs/backend-waiting-quality-plan.md) tracks local UI hardening and atomic writes. [`docs/realtime-and-data-freshness-plan.md`](./docs/realtime-and-data-freshness-plan.md) covers private realtime delivery, data freshness, chat reliability, and live verification.
 
@@ -61,8 +61,8 @@ The customer screen sends every action to the API and shows a loading/error bann
 | C4 | Stock ping to pharmacist (<5 min) | Partial | Web wired: `POST /api/pings`, ping threads in `/api/messages`. Needs a live pass + real notification. |
 | C5 | Pre-order with *reseta* upload | Partial | Web wired: `POST /api/uploads` (private bucket) → `rx_image_url` on `POST /api/orders`. Orders for `rx_required` medicines require the photo: blocked client-side and `422 RX_IMAGE_REQUIRED` at the API. Needs a live pass. |
 | C6 | Senior/PWD discount estimate | Partial | `POST /api/orders` prices server-side with a 20% estimate and returns the total shown by the web. PWD eligibility is not implemented. Pharmacy staff must verify eligibility. |
-| C7 | Pharmacist-to-Customer chat | Partial | Web wired to `/api/messages` (order channel + ad-hoc ping threads). Needs a live pass and Realtime. |
-| C8 | Driver-to-Customer chat | Partial | Web wired to `/api/messages` (`driver_to_customer` channel). Needs a live pass and Realtime. |
+| C7 | Pharmacist-to-Customer chat | Partial | Web wired to `/api/messages` (order channel + ad-hoc ping threads). Live delivery via Realtime ([ADR-0015](./docs/adr/0015-realtime-chat-delivery.md)). Needs a live pass. |
+| C8 | Driver-to-Customer chat | Partial | Web wired to `/api/messages` (`driver_to_customer` channel). Live delivery via Realtime. Needs a live pass. |
 | C9 | Offline Pill Reminders (Taken/Snooze/refill) | Partial | Web wired to `/api/reminders` (`taken_at` / `snoozed_until`); the medicine field is a dropdown of the customer's order medicines with a free-text "Other" fallback; **no scheduling, alarm, or notification fires.** |
 | C10 | "Verify with your pharmacist" + `verifiedBy` | Done | Shown on reminder cards; `verified_by` comes from the server. |
 | C11 | Order tracking / delivery steps (1–4) | Partial | Web completes delivery only through the driver's PIN entry (`step: 4`). The customer sees the PIN on the active-order card and in the Rider Chat header (client-side display only, never a chat message). The app-confirmation endpoints remain server-side for compatibility but no client calls them ([ADR-0014](./docs/adr/0014-pin-only-delivery-confirmation.md)). Needs a live pass. |
@@ -91,7 +91,7 @@ API reference: [`docs/driver-api-spec.md`](./docs/driver-api-spec.md). The web d
 | D1 | Delivery queue (pickup/drop-off tickets) | Partial | Built from `GET /api/orders`; supports All, Available, and My runs filters. Drivers can keep and switch between multiple accepted runs. Needs a live pass. |
 | D2 | Accept ticket → activate run | Partial | `POST /api/orders/:id/accept` atomically claims the order and creates an initial customer chat message. Driver remains on Queue after accepting. Needs a live pass. |
 | D3 | Delivery status updates (steps 1–4) | Partial | `POST /api/orders/:id/step` enforces owned-run transitions. The active run can be selected and completed individually. Needs a live pass. |
-| D4 | Driver-to-Customer chat | Partial | Separate per-order threads, initial rider message, quick replies, and return-to-run navigation. Needs a live pass and Realtime delivery. |
+| D4 | Driver-to-Customer chat | Partial | Separate per-order threads, initial rider message, quick replies, and return-to-run navigation. Live delivery via Realtime. Needs a live pass. |
 | D5 | Delivery confirmation | Partial | PIN-only completion in the web client: the driver submits the customer's PIN at step 3→4, and an **Ask customer to have pickup PIN ready** button sends a preset `driver_to_customer` chat message with a 30-second cooldown. PIN fields stay hidden from drivers. The legacy `request-confirmation`/`confirm` routes, the 15-minute server expiry, and migration `0008` remain for compatibility but no client calls them. Stuck-run release requires recovered and inspected medicine plus an audited admin operation. Needs a live pass. |
 
 ### 1.4 Platform / PWA Infrastructure
@@ -113,14 +113,14 @@ API reference: [`docs/driver-api-spec.md`](./docs/driver-api-spec.md). The web d
 | :---- | :---- | :---- | :---- |
 | B1 | Monorepo + workspace wiring | Done | Root `package.json` workspaces, `apps/`, `packages/`. |
 | B2 | Shared zod contract | Done | `packages/shared/src/schemas.ts` — 8 core records + route payloads. |
-| B3 | Supabase SQL schema + RLS | Done | `0001`–`0008` define 9 core tables, RLS, the auth trigger, API columns, role requests, checkout/chat/uploads columns, driver withdrawal history, atomic stock functions, and delivery confirmation. Not applied to a live project. `0003` generated `lat`/`lng` columns untested. |
+| B3 | Supabase SQL schema + RLS | Done | `0001`–`0009` define 9 core tables, RLS, the auth trigger, API columns, role requests, checkout/chat/uploads columns, driver withdrawal history, atomic stock functions, delivery confirmation, and chat broadcasts. Not applied to a live project. `0003` generated `lat`/`lng` columns untested. |
 | B4 | Hono API routes | Done | health, me (GET+PATCH), role-scoped stock search and publish, orders (incl. decline), pings, messages, reminders, pharmacies, uploads. Auth, role gates, ownership checks, Zod validation, audit, and request logging are wired. Stock search and driver queue behavior use an isolated fake Supabase test; the live project is unverified. |
 | B5 | Auth (JWT → role) in API | Partial | `requireAuth`, `requirePharmacy`, and `GET /api/me` implemented; needs live Supabase to prove. |
 | B6 | Audit logging (RA 10173) | Partial | Middleware + table; needs live DB to prove. |
-| B7 | Live Supabase project + `.env` | Missing | Provision a project, apply migrations `0001`–`0008`, register real accounts, and set both environment files ([run-the-app](./docs/workflows/run-the-app.md)). **Blocks live verification below.** |
+| B7 | Live Supabase project + `.env` | Missing | Provision a project, apply migrations `0001`–`0009`, register real accounts, and set both environment files ([run-the-app](./docs/workflows/run-the-app.md)). **Blocks live verification below.** |
 | B8 | Replace web store actions with API calls | Done | `medisinaStore.tsx` is async and API-backed: `refresh()` loads stock/pings/orders/reminders, every action POSTs/PATCHes then updates optimistically, `loadThread`/`sendThreadMessage` cover chat. localStorage, `store/sync/*` and `resetDemoState` deleted; `useMedisina()` surface kept ([ADR-0010](./docs/adr/0010-api-single-store.md)). |
 | B9 | Supabase Storage (reseta + stock photos) | Partial | Client wiring done: `POST /api/uploads` from checkout and Add Stock, `SignedImage` renders via `GET /api/uploads?path=`; bucket + RLS in `0005`. Needs a live pass. |
-| B10 | Realtime channels (chat + pings) | Missing | Messages persist through the API, but clients load threads on open and do not receive Realtime updates. |
+| B10 | Realtime channels (chat + pings) | Partial | Open chat threads receive new messages over private Broadcast channels ([ADR-0015](./docs/adr/0015-realtime-chat-delivery.md)). Ping status updates are not live. Needs a live pass. |
 | B11 | PostGIS nearest-*botica* queries | Missing | The customer view shows saved pharmacy addresses. It does not calculate nearest pharmacies or distance. |
 | B12 | Web Push notifications | Missing | No push subscription. |
 | B13 | SMS fallback gateway | Missing | Not started. |
@@ -201,11 +201,11 @@ API reference: [`docs/driver-api-spec.md`](./docs/driver-api-spec.md). The web d
 
 ## 7. Suggested Next Up (priority order)
 
-1. **Provision Supabase, apply migrations `0001`–`0008`, register real accounts, and set both environment files.** This unblocks live verification (B7; see [run-the-app](./docs/workflows/run-the-app.md)).
+1. **Provision Supabase, apply migrations `0001`–`0009`, register real accounts, and set both environment files.** This unblocks live verification (B7; see [run-the-app](./docs/workflows/run-the-app.md)).
 2. **Browser-pass all three PWAs against the live project** — sign-in, stock, pings, preorder + reseta upload, chat threads, reminders, driver queue/accept/decline, PIN-confirmed delivery, pharmacist verify/publish (B4, B5, B8, B9, B16, B21, B17, C*, P*, D*). The store's error banner surfaces API failures.
 3. **Run the API routes against the live DB** — the Supabase embeds, the `0003` generated columns, the `0005` chat constraint, and the uploads bucket have only been exercised against a fake (B4, B16, B21).
 4. **Deploy the two Vercel projects** — API (`apps/api`, Hono default-export integration) and web (`apps/web`). Enable source files outside the API root so its `@medisina/shared` workspace dependency is available. Set `VITE_API_URL` and `ALLOWED_ORIGINS` (B15; [run-the-app](./docs/workflows/run-the-app.md)).
-5. **Realtime chats + pings** — Supabase Realtime so pharmacist, driver, and customer see new messages without reopening a thread (B10, C7, C8).
+5. **Verify live chat, then live ping updates** — two-session test for each chat pair and a denied-access check (C7, C8), then ping status events (B10).
 6. **Notifications** — Web Push first, SMS fallback; make reminders actually fire offline (B12, B13, B14).
 7. **Onboarding** — admin screen to approve role requests, and capture PRC/LTO details at pharmacist sign-up (B18).
 8. **Prove audit end-to-end** — verify `audit_logs` rows on every write (B6/P8).

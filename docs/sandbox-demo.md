@@ -19,7 +19,7 @@ The walkthrough needs:
 - One registered customer.
 - One registered pharmacist linked to a staff-verified pharmacy.
 - One registered driver approved by staff.
-- `0001` through `0008` applied in order. `0007_stock_reservation.sql` covers atomic stock reservation and publication; `0008_delivery_confirmation.sql` adds the legacy confirmation fields and the audited staff release operation.
+- `0001` through `0009` applied in order. `0007_stock_reservation.sql` covers atomic stock reservation and publication; `0008_delivery_confirmation.sql` adds the legacy confirmation fields and the audited staff release operation. `0009_chat_realtime.sql` adds live chat delivery.
 
 ## Run the flow
 
@@ -34,4 +34,4 @@ The walkthrough needs:
 
 ## Limits
 
-This is not an isolated sandbox. The PIN-ready request is an ordinary chat message, not a push or Realtime event; the customer sees it when the thread loads, and there is no confirmation-driven polling. Offline reminder alarms are not part of this walkthrough. Confirm the full flow against a configured development project before calling it live-verified. See the [delivery confirmation support runbook](./workflows/delivery-confirmation-support.md) for unresolved handoffs.
+This is not an isolated sandbox. The PIN-ready request is an ordinary chat message, not a push notification; an open driver chat receives it live, otherwise the customer sees it when the thread loads. Offline reminder alarms are not part of this walkthrough. Confirm the full flow against a configured development project before calling it live-verified. See the [delivery confirmation support runbook](./workflows/delivery-confirmation-support.md) for unresolved handoffs.

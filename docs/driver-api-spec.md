@@ -157,7 +157,7 @@ Authorization: Bearer <driver_access_token>
 
 The request has no body. Only the assigned driver can request confirmation, and only while the order is dispatched at step 3 and not already confirmed. The server sets `confirmation_requested_at` and inserts a `driver_to_customer` message asking the customer to confirm receipt in the app. A repeated request during the current 15-minute window returns the existing request without adding another message. Once expired, the driver can request again, which starts a new 15-minute window and sends a new nudge. The driver response omits PIN fields.
 
-The customer sees the request after opening or refreshing the app; push and Realtime delivery are not implemented. The driver polls `GET /api/orders` every 10 seconds while the request is pending and stops polling after expiry, completion, or workspace close.
+The customer sees the request after opening or refreshing the app; push is not implemented, though an open chat receives the nudge message live. The driver polls `GET /api/orders` every 10 seconds while the request is pending and stops polling after expiry, completion, or workspace close.
 
 ## Confirm delivery in the customer app (legacy)
 
