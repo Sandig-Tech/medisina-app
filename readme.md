@@ -16,8 +16,6 @@ $ ALLOWED_ORIGINS=<your_domain_url> npm run dev:api # point url to front-end url
 $ LOG_LEVEL=<info|debug> npm run dev:api # helpful for figuring out errors
 $ ALLOWED_HOSTS=<your_domain_url> npm run dev:web # point url to front-end url to prevent site from being blocked.
 ```
-```
-```
 
 ---
 
