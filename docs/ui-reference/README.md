@@ -13,4 +13,4 @@ These files came from the workspace folder named `Ui check`. They are inspiratio
 | [7.png](./7.png) | Customer home layout only. Promotion and medicine-education blocks are not shown without approved backend content. |
 | [8.png](./8.png) | Secondary dashboard and bottom-navigation reference |
 
-See [`uiplan.md`](../../uiplan.md) for the role flows, implementation sequence, and acceptance checks. Reference images do not authorize copying content or introducing sample accounts, business records, or inventory into the runtime.
+See [`../sandbox-demo.md`](../sandbox-demo.md) for the authenticated role walkthrough. Reference images do not authorize introducing sample accounts, business records, or inventory into the runtime.

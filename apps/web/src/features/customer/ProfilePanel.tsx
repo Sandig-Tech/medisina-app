@@ -1,14 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { CustomerProfile, ResetaOrder } from '../../store/medisinaStore';
 import { displayOrderNumber } from '../../store/mappers';
+import { deliveryConfirmationState } from '../../store/deliveryConfirmation';
 
 type ProfileSection = 'details' | 'orders';
 type OrderFilter = 'recent' | 'completed' | 'not-completed';
 
 const orderStatus = (order: ResetaOrder) => {
   if (order.rxStatus === 'rejected') return 'Not completed';
+  if (order.deliveryStep === 4 && order.confirmationMethod === 'app' && order.confirmedAt) {
+    return `Delivered · confirmed in app · ${new Date(order.confirmedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  }
+  if (order.deliveryStep === 4 && order.confirmedAt) {
+    return `Delivered · PIN verified · ${new Date(order.confirmedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  }
   if (order.deliveryStep === 4) return 'Completed';
   if (order.rxStatus === 'needs_verification') return 'Awaiting pharmacy review';
+  if (order.deliveryStep === 3 && deliveryConfirmationState(order.confirmationRequestedAt, order.confirmedAt) === 'pending') return 'Awaiting your delivery confirmation';
+  if (order.deliveryStep === 3 && deliveryConfirmationState(order.confirmationRequestedAt, order.confirmedAt) === 'expired') return 'Delivery confirmation request expired';
   if (order.deliveryStep === 3) return 'Rider in transit';
   if (order.deliveryStep === 2) return 'Picked up';
   return 'Preparing delivery';

@@ -4,7 +4,7 @@ universe: live
 review: inspected
 reviewed-on: 2026-12-24
 revision: 0011-atomic-stock
-implementation: Customer, pharmacist, and driver PWAs use the order API for create, verify, decline, accept, pre-pickup withdrawal, and delivery steps. The web submits the PIN at step 4. Live Supabase behavior remains unverified.
+implementation: Customer, pharmacist, and driver PWAs use the order API for create, verify, decline, accept, pre-pickup withdrawal, and delivery confirmation by customer app or driver PIN. Live Supabase behavior remains unverified.
 consumes:
   - ../objects/shared-contract.md
   - ../objects/api.md
@@ -25,13 +25,15 @@ The API owns order state from customer checkout through pharmacist review and dr
 4. A driver can call `POST /api/orders/:id/decline` for an open ticket. The order remains available to other drivers and disappears from the declining driver's queue.
 5. `POST /api/orders/:id/accept` claims an available verified order and sets `delivery_step` to 1.
 6. Acceptance also writes an initial driver-to-customer chat message in the same database transaction. Before pickup, the assigned driver may withdraw with a required reason; the transaction releases the order to the queue, excludes it from that driver's queue, and stores the reason.
-7. The assigned driver advances through steps 2 (picked up), 3 (in transit), and 4 (delivered). Only step 4 requires the customer's four-digit PIN. Five incorrect attempts trigger a 30-second server lock.
-8. The customer, pharmacist, and assigned driver can use their authorized order chat channels. Ping chat is a separate pharmacist and customer thread before an order exists.
-9. Mutating requests pass through audit middleware. Check the live database before claiming the audit trail has been proven.
+7. The assigned driver advances through steps 2 (picked up) and 3 (in transit). At step 3, the driver can request confirmation in the customer app. The request is valid for 15 minutes and writes a driver-to-customer chat nudge. The authenticated order owner can confirm receipt; a conditional update marks the order delivered. The existing driver PIN path remains available, and both paths stamp `confirmed_at` and their method. Five incorrect PIN attempts trigger a 30-second server lock.
+8. While an app confirmation request is pending, the driver polls only `GET /api/orders` every 10 seconds. Polling stops when the request expires, the order is confirmed, or the driver workspace closes. The customer sees a request after opening or refreshing the app; there is no push or Realtime delivery.
+9. If neither method is available, the order stays dispatched at step 3. Staff must not mark it delivered without customer confirmation. A manual staff release may return it to the queue only after recovering and inspecting the medicine; see the [delivery confirmation support runbook](../../workflows/delivery-confirmation-support.md).
+10. The customer, pharmacist, and assigned driver can use their authorized order chat channels. Ping chat is a separate pharmacist and customer thread before an order exists.
+11. Mutating requests pass through audit middleware. Check the live database before claiming the audit trail has been proven.
 
 ## If you change this
 
-Update shared order schemas, migration fields, API state checks, customer and driver call sites, API specs, system-map cards, and tracker. Preserve the rule that the driver never receives the pickup PIN.
+Update shared order schemas, migration fields, API state checks, customer and driver call sites, API specs, system-map cards, and tracker. Preserve the rule that the driver never receives the pickup PIN, and make the PIN and app paths mutually exclusive with conditional writes.
 
 ## See
 

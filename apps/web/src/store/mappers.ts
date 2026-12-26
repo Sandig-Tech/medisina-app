@@ -78,6 +78,9 @@ export interface OrderRow {
   payment_note?: string | null;
   status: 'pending_verification' | 'verified' | 'dispatched' | 'delivered' | 'cancelled' | 'draft';
   delivery_step: number;
+  confirmation_requested_at?: string | null;
+  confirmed_at?: string | null;
+  confirmation_method?: 'pin' | 'app' | null;
   pickup_pin?: string | null;
   total_price: number;
   created_at: string;
@@ -252,6 +255,9 @@ export function mapOrder(row: OrderRow, opts: { includePin: boolean }): ResetaOr
     ...(row.rx_image_url ? { rxImageUrl: row.rx_image_url } : {}),
     createdAt: Date.parse(row.created_at),
     deliveryStep: (row.delivery_step as 1 | 2 | 3 | 4) ?? 1,
+    ...(row.confirmation_requested_at ? { confirmationRequestedAt: Date.parse(row.confirmation_requested_at) } : {}),
+    ...(row.confirmed_at ? { confirmedAt: Date.parse(row.confirmed_at) } : {}),
+    ...(row.confirmation_method ? { confirmationMethod: row.confirmation_method } : {}),
     ...(opts.includePin && row.pickup_pin ? { pickupPin: row.pickup_pin } : {}),
   };
 }

@@ -18,7 +18,7 @@ The web app opened a workspace from a demo role chooser with public placeholder 
 - Routing the role through the server keeps role changes (such as approvals, [ADR-0006](./0006-role-requests-approved-by-staff.md)) effective on the next sign-in with no client change.
 
 ## Consequences
-- The browser session lives in `localStorage`, so every tab of one browser profile shares one user. `VITE_AUTH_PER_TAB=true` keeps a session per tab for testing several roles side by side.
+- The browser session lives in `localStorage`, so every tab of one browser profile shares one user. Test multiple roles in separate browsers or browser profiles; do not switch the storage mode per tab.
 - Supabase's email-confirmation setting changes the sign-up flow: with it on, the user must confirm before signing in. The default mail sender is heavily rate-limited, so turn it off for local testing.
 - If Supabase is unreachable, `auth.getUser` fails and the API answers `401 Invalid token`. The cause is visible in the logs ([ADR-0008](./0008-request-logging-and-log-level.md)); a distinct 503 is not implemented.
 - `admin` accounts can call the API but have no web workspace.

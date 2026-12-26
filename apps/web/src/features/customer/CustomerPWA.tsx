@@ -11,6 +11,7 @@ import { HomePanel } from './HomePanel';
 import { ProfilePanel } from './ProfilePanel';
 import { BottomNavigation } from '../shared/BottomNavigation';
 import { uploadImage } from '../../lib/api';
+import { deliveryConfirmationState } from '../../store/deliveryConfirmation';
 
 type CustomerTab = 'home' | 'medicines' | 'reminders' | 'chats' | 'profile';
 type ChatChannel = 'pharma' | 'driver';
@@ -40,6 +41,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     sendThreadMessage,
     updateCustomerProfile,
     addReminder,
+    confirmDeliveryByCustomer,
   } = useMedisina();
 
   const [activeTab, setActiveTab] = useState<CustomerTab>('home');
@@ -58,6 +60,9 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const [pharmaInput, setPharmaInput] = useState('');
   const [driverInput, setDriverInput] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [confirmSubmitting, setConfirmSubmitting] = useState(false);
+  const [confirmationNow, setConfirmationNow] = useState(() => Date.now());
   const [reminderMedName, setReminderMedName] = useState('');
   const [reminderSchedule, setReminderSchedule] = useState('');
   const [checkoutDetails, setCheckoutDetails] = useState<CheckoutDetails>({
@@ -79,6 +84,12 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     () => resetaOrders.find((order) => order.id === selectedOrderId) ?? resetaOrders[0],
     [resetaOrders, selectedOrderId]
   );
+
+  useEffect(() => {
+    if (activeOrder?.deliveryStep !== 3 || activeOrder.confirmedAt || activeOrder.confirmationRequestedAt === undefined) return;
+    const intervalId = window.setInterval(() => setConfirmationNow(Date.now()), 10_000);
+    return () => window.clearInterval(intervalId);
+  }, [activeOrder?.id, activeOrder?.deliveryStep, activeOrder?.confirmationRequestedAt, activeOrder?.confirmedAt]);
   const driverChatOrders = useMemo(
     () => resetaOrders.filter((order) => order.driverAssigned),
     [resetaOrders]
@@ -123,11 +134,33 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
       case 2:
         return 'Picked up by rider';
       case 3:
+        if (activeOrder.confirmationRequestedAt && !activeOrder.confirmedAt) {
+          return deliveryConfirmationState(activeOrder.confirmationRequestedAt, activeOrder.confirmedAt, confirmationNow) === 'pending'
+            ? 'Rider is waiting for your confirmation'
+            : 'Rider confirmation request expired';
+        }
         return 'Rider in transit';
       case 4:
+        if (activeOrder.confirmationMethod === 'app' && activeOrder.confirmedAt) {
+          return `Delivered · confirmed in app · ${new Date(activeOrder.confirmedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+        }
+        if (activeOrder.confirmedAt) {
+          return `Delivered · PIN verified · ${new Date(activeOrder.confirmedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+        }
         return 'Delivered · Completed';
     }
-  }, [activeOrder]);
+  }, [activeOrder, confirmationNow]);
+
+  const handleConfirmDeliveryInApp = async () => {
+    if (!activeOrder || confirmSubmitting) return;
+    setConfirmSubmitting(true);
+    const confirmed = await confirmDeliveryByCustomer(activeOrder.id);
+    setConfirmSubmitting(false);
+    if (confirmed) {
+      setConfirmDialogOpen(false);
+      showToast('Delivery confirmed in app.');
+    }
+  };
 
   const activeOrderIndex = activeOrder
     ? resetaOrders.findIndex((order) => order.id === activeOrder.id) + 1
@@ -357,13 +390,20 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                 {activeOrder.shortMed}
               </p>
             </div>
-            {activeOrder.deliveryStep === 3 && activeOrder.pickupPin && (
+            {activeOrder.driverAssigned && activeOrder.deliveryStep < 4 && activeOrder.pickupPin && (
               <p className="flex flex-wrap items-center gap-gutter-xs font-body text-body-md text-on-primary-container">
-                <span>Give this delivery PIN to your rider:</span>
+                <span>Keep this ready — give it to your rider at the door:</span>
                 <strong className="rounded-sm bg-primary/10 px-gutter-sm py-gutter-xs font-mono text-mono-md font-semibold tracking-wide text-primary tabular-nums">
                   {activeOrder.pickupPin}
                 </strong>
               </p>
+            )}
+            {activeOrder.deliveryStep === 3 && deliveryConfirmationState(activeOrder.confirmationRequestedAt, activeOrder.confirmedAt, confirmationNow) === 'pending' && (
+              <div className="rounded-md border border-primary/20 bg-surface-container-lowest p-gutter-md text-on-surface">
+                <p className="font-label text-label-md">Your rider is waiting for delivery confirmation.</p>
+                <p className="mt-gutter-xs font-body text-label-sm text-on-surface-variant">Confirm only after the order has been handed to you. You can also give the rider the PIN above.</p>
+                <button type="button" onClick={() => setConfirmDialogOpen(true)} className="mt-gutter-sm min-h-[48px] w-full rounded-md bg-primary px-gutter-md font-label text-label-lg text-on-primary">Confirm delivery</button>
+              </div>
             )}
           </section>
         )}
@@ -1115,6 +1155,19 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
           className="absolute bottom-4 left-4 right-4 z-30 bg-inverse-surface text-inverse-on-surface px-gutter-lg py-gutter-md rounded-md font-label text-label-sm text-center shadow-lg"
         >
           {toastMsg}
+        </div>
+      )}
+      {confirmDialogOpen && activeOrder && (
+        <div role="dialog" aria-modal="true" aria-labelledby="confirm-delivery-title" className="fixed inset-0 z-50 grid place-items-center bg-on-surface/60 p-page-margin">
+          <section className="w-full max-w-md rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-xl">
+            <h2 id="confirm-delivery-title" className="font-headline text-headline-md text-on-surface">Confirm you received the order?</h2>
+            <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">This completes {displayOrderNumber(activeOrder.orderNumber)}. Confirm only if the rider has handed the medicine to you.</p>
+            {error && <p role="alert" className="mt-gutter-md rounded-md bg-error-container p-gutter-sm font-body text-label-sm text-on-error-container">{error}</p>}
+            <div className="mt-gutter-lg flex gap-gutter-sm">
+              <button type="button" disabled={confirmSubmitting} onClick={() => setConfirmDialogOpen(false)} className="min-h-[48px] flex-1 rounded-md border border-outline-variant font-label text-label-md text-on-surface disabled:opacity-60">Not yet</button>
+              <button type="button" disabled={confirmSubmitting} onClick={() => void handleConfirmDeliveryInApp()} className="min-h-[48px] flex-1 rounded-md bg-primary px-gutter-sm font-label text-label-md text-on-primary disabled:opacity-60">{confirmSubmitting ? 'Confirming…' : 'Yes, I received it'}</button>
+            </div>
+          </section>
         </div>
       )}
     </section>

@@ -219,6 +219,28 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
+  const refreshDriverOrders = useCallback(async () => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.role !== 'driver') return;
+    try {
+      const { orders } = await api<{ orders: OrderRow[] }>('/orders');
+      setState((prev) => ({
+        ...prev,
+        error: null,
+        resetaOrders: orders.map((order) => mappers.mapOrder(order, { includePin: false })),
+        driverQueue: mappers.mapDriverQueue(orders, viewer.id),
+        activeOrderId:
+          orders.find((order) =>
+            order.id === prev.activeOrderId && order.driver_id === viewer.id && order.status === 'dispatched'
+          )?.id ??
+          orders.find((order) => order.driver_id === viewer.id && order.status === 'dispatched')?.id ??
+          '',
+      }));
+    } catch (err) {
+      setState((prev) => ({ ...prev, error: messageOf(err) }));
+    }
+  }, []);
+
   const value: MedisinaContextValue = {
     ...state,
     refresh,
@@ -467,6 +489,45 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
               : prev.activeOrderId,
         }));
       }),
+
+    requestCustomerConfirmation: async (orderId) =>
+      run(async () => {
+        const { order } = await api<{ order: { confirmation_requested_at: string } }>(
+          `/orders/${orderId}/request-confirmation`,
+          { method: 'POST' }
+        );
+        setState((prev) => ({
+          ...prev,
+          resetaOrders: prev.resetaOrders.map((item) =>
+            item.id === orderId
+              ? { ...item, confirmationRequestedAt: Date.parse(order.confirmation_requested_at) }
+              : item
+          ),
+        }));
+      }),
+
+    confirmDeliveryByCustomer: async (orderId) =>
+      run(async () => {
+        const { order } = await api<{
+          order: { confirmed_at: string; confirmation_method: 'app'; delivery_step: 4 };
+        }>(`/orders/${orderId}/confirm`, { method: 'POST' });
+        setState((prev) => ({
+          ...prev,
+          resetaOrders: prev.resetaOrders.map((item) =>
+            item.id === orderId
+              ? {
+                  ...item,
+                  deliveryStep: order.delivery_step,
+                  confirmedAt: Date.parse(order.confirmed_at),
+                  confirmationMethod: order.confirmation_method,
+                }
+              : item
+          ),
+          driverQueue: prev.driverQueue.filter((ticket) => ticket.id !== orderId),
+        }));
+      }),
+
+    refreshDriverOrders,
 
     acceptQueueTicket: async (ticketId) => {
       try {

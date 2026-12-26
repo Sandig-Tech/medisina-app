@@ -21,11 +21,11 @@ The customer, pharmacist, and driver interfaces are separate feature slices insi
 - `src/store/medisinaStore.tsx` loads stock, pings, orders, and reminders through the API. Actions call API routes and update in-memory state. `refresh()` reloads lists without reloading `/me`.
 - `src/store/mappers.ts` converts database rows to display types and maps order or ping IDs to chat thread keys and query parameters.
 - `src/features/shared/SignedImage.tsx` resolves private image paths through the API.
-- `src/store/fixtures.ts` contains synthetic records only for unit tests. Production UI state and a new database start empty.
+- Synthetic records are defined only inside unit-test files. Production UI state and a new database start empty.
 - Customer and pharmacist stock searches call `GET /api/stock?q=...` after a debounce. The API scopes pharmacist results to the linked verified botica. Drivers do not request stock.
 - Drivers can select accepted runs without leaving the queue; Start Active Run opens that selected delivery in Active trip. Active trip and driver chat use compact order/patient tabs to switch among runs and their server-backed threads. Drivers can withdraw before pickup with a reason, and chat can return to the matching run. Customer Driver Chat shows order/patient tabs for assigned deliveries and loads the selected order's server-backed thread.
 - The customer order strip keeps the order/patient selector compact; status, medicine, and delivery PIN follow the selected order. Order references are shortened for display, while the full server value remains intact.
-- Driver PIN requests use delivery-specific wording, and the delivery view shows remaining PIN attempts before lockout. Complete Delivery remains the primary action and Ask customer for PIN remains a secondary action. Driver and customer order chats remain separated by order and use server-backed data.
+- At delivery step 3, the driver can ask the customer to confirm in the app; the driver view polls the order list every 10 seconds while that request is pending. PIN entry remains available as the fallback and the server enforces its lockout. The customer sees the PIN when a driver is assigned, plus a confirmation action while a request is active. Driver and customer order chats remain separated by order and use server-backed data.
 - The API is unavailable or not configured: lists stay empty and each role workspace shows an error with Retry. Offline mutations fail visibly and are not queued.
 - The app has no `localStorage` business-data persistence or `BroadcastChannel` sync. Tabs and devices see changes after refresh.
 - Customer, pharmacist, and driver role screens live in `src/features/{customer,pharmacist,driver}/`. Shared UI lives in `src/features/shared/`.

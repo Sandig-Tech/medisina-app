@@ -14,6 +14,8 @@ The API uses the Supabase service-role client, which bypasses RLS ([ADR-0003](./
 - **Order lifecycle.** `pending_verification` → `verified` (or `cancelled` with a reason and a chat notice) → `dispatched` when a driver accepts at step 1 → step 2 pickup → step 3 in transit → step 4 `delivered`, which needs the customer PIN. Steps go one at a time, and only the assigned driver can advance.
 - **Pickup PIN.** Riders never receive `pickup_pin`. Five wrong PINs lock the order for 30 seconds (`pin_attempts`, `pin_locked_until`). The PIN is never logged.
 
+ADR-0013 adds customer app confirmation as an alternate step-4 completion method. The customer must own the order and have an active driver request; both app and PIN completion use conditional updates. The driver still never receives `pickup_pin`.
+
 ## Why
 Putting these rules in TypeScript next to the routes keeps them readable and testable, and keeps the safety gates (Rx verification, PIN handoff) out of the UI, where hiding a button is not authorization.
 

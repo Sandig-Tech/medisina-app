@@ -6,7 +6,7 @@ review: inspected
 reviewed-on: 2026-12-23
 revision: 0010-backend-store
 entity: supabase/migrations
-implementation: Six migrations define app tables, role setup, API fields, driver declines and run withdrawals, ping chat threads, and the private uploads bucket. A new database contains no sample accounts or business rows. The live project has not been provisioned or verified in this workspace.
+implementation: Eight migrations define app tables, role setup, API fields, driver declines and run withdrawals, ping chat threads, private uploads, atomic stock operations, and two-method delivery confirmation. A new database contains no sample accounts or business rows. The live project has not been provisioned or verified in this workspace.
 ---
 
 # Supabase data
@@ -22,6 +22,7 @@ implementation: Six migrations define app tables, role setup, API fields, driver
 - `0005_backend_storage.sql` adds declined-driver IDs, a `ping_id` parent for ad-hoc chat threads, profile fields, and the private `medisina-uploads` bucket.
 - `0006_driver_run_withdrawals.sql` stores pre-pickup withdrawal reasons and defines atomic accept/withdraw functions; accept creates the initial driver chat message in the same transaction.
 - `0007_stock_reservation.sql` defines atomic stock functions: `create_order_with_stock` locks the shelf row and inserts the order with the decrement in one transaction, `reject_order_with_restock` releases the reservation with the status change, `adjust_stock_count` applies a delta, and `publish_stock` resolves or creates the catalog row and upserts the shelf row under an advisory lock on the medicine name. All four are `security definer`, granted only to `service_role`.
+- `0008_delivery_confirmation.sql` adds request/confirmation timestamps and the `pin`/`app` method. It also defines `staff_release_stuck_driver_order`, a service-role-only manual operation that returns a step-3 run to the queue after physical recovery and inspection, and records the admin and reason in `audit_logs`.
 - Development walkthroughs use real accounts registered through Supabase Auth and real, staff-approved pharmacy records.
 - Synthetic data is limited to unit-test fixtures and is not loaded by the app or database migrations.
 - RLS is defense in depth. The service-role key bypasses RLS, so API handlers enforce ownership.

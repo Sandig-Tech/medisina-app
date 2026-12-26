@@ -26,7 +26,10 @@ implementation: Hono API with authenticated database reads and writes for profil
 - `GET /messages` returns the newest 200 messages oldest first and reports `oldest_reached` so clients know when older history exists.
 - `POST /orders/:id/decline` records a driver's decision and removes that ticket from that driver's queue.
 - `POST /orders/:id/accept` claims an available order and inserts the initial driver chat message atomically; `POST /orders/:id/withdraw` releases an owned run before pickup and stores its reason.
-- `POST /orders/:id/step` checks the customer PIN only when the driver submits delivery step 4.
+- `POST /orders/:id/request-confirmation` lets the assigned driver request in-app delivery confirmation at step 3. Active requests expire after 15 minutes and the server writes one driver-to-customer chat nudge per request window.
+- `POST /orders/:id/confirm` lets only the order owner confirm receipt while a request is current. The app and PIN paths use conditional updates so only one can complete the order.
+- `POST /orders/:id/step` checks the customer PIN only when the driver submits delivery step 4; successful PIN completion records the same confirmation timestamp and method as app confirmation.
+- Driver order polling uses `GET /orders` only while an app confirmation request is pending, at a 10-second interval.
 - `GET /stock?q=` searches generic and brand names. Customer results include verified boticas; pharmacist results are limited to the caller's verified botica.
 - Messages use exactly one parent, `order_id` or `ping_id`. Order threads use a channel. A ping thread is an ad-hoc pharmacist and customer conversation before an order exists.
 - `POST /uploads` stores reseta and stock photos in the private `medisina-uploads` bucket. `GET /uploads?path=` checks access and returns a one-hour signed URL.

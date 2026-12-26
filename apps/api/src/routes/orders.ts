@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import {
   AdvanceDeliveryRequest,
   CreateOrderRequest,
+  DELIVERY_CONFIRMATION_TTL_MS,
   OrderStatus,
   VerifyOrderRequest,
   WithdrawDriverRunRequest,
@@ -232,6 +233,111 @@ export const orderRouter = new Hono()
     return c.json({ order: forDriver(data as Record<string, unknown>) });
   })
 
+  /** POST /orders/:id/request-confirmation — ask the owning customer to confirm in app. */
+  .post('/:id/request-confirmation', requireRole('driver'), async (c) => {
+    const auth = c.get('auth');
+    const orderId = c.req.param('id');
+    const sb = requireSupabase();
+    const { data: order, error: loadErr } = await sb
+      .from('orders_reservations')
+      .select('id, order_number, user_id, driver_id, status, delivery_step, confirmation_requested_at, confirmed_at')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (loadErr) return dbError(c, loadErr.message);
+    if (!order || order.driver_id !== auth.userId) return fail(c, 404, 'NOT_FOUND', 'Order not found');
+    if (order.status !== 'dispatched' || order.delivery_step !== 3 || order.confirmed_at) {
+      return fail(c, 409, 'BAD_STATE', 'Customer confirmation can only be requested for an in-transit order');
+    }
+
+    const now = Date.now();
+    const requestAt = order.confirmation_requested_at ? Date.parse(order.confirmation_requested_at as string) : 0;
+    const isPending = requestAt > 0 && now - requestAt < DELIVERY_CONFIRMATION_TTL_MS;
+    let updatedOrder = order;
+    if (!isPending) {
+      const requestedAt = new Date(now).toISOString();
+      let updateRequest = sb
+        .from('orders_reservations')
+        .update({ confirmation_requested_at: requestedAt })
+        .eq('id', orderId)
+        .eq('driver_id', auth.userId)
+        .eq('status', 'dispatched')
+        .eq('delivery_step', 3)
+        .is('confirmed_at', null);
+      updateRequest = order.confirmation_requested_at
+        ? updateRequest.eq('confirmation_requested_at', order.confirmation_requested_at)
+        : updateRequest.is('confirmation_requested_at', null);
+      const { data, error } = await updateRequest.select().maybeSingle();
+      if (error) return dbError(c, error.message);
+      if (!data) return fail(c, 409, 'BAD_STATE', 'Order changed; refresh and retry');
+      updatedOrder = data;
+
+      const { error: chatErr } = await sb.from('chat_messages').insert({
+        order_id: orderId,
+        sender_id: auth.userId,
+        channel: 'driver_to_customer',
+        message: `Please confirm delivery for order ${order.order_number} in the Medisina app. If the app is unavailable, you can give me the delivery PIN instead.`,
+      });
+      if (chatErr) log.warn('delivery confirmation chat notice not delivered', { order: orderId, reason: chatErr.message });
+    }
+
+    log.verbose('customer delivery confirmation requested', { order: orderId, driver: auth.userId });
+    c.set('auditRecordId', orderId);
+    return c.json({ order: forDriver(updatedOrder as Record<string, unknown>) });
+  })
+
+  /** POST /orders/:id/confirm — customer confirms their active delivery in app. */
+  .post('/:id/confirm', requireRole('customer'), async (c) => {
+    const auth = c.get('auth');
+    const orderId = c.req.param('id');
+    const sb = requireSupabase();
+    const { data: order, error: loadErr } = await sb
+      .from('orders_reservations')
+      .select('id, user_id, status, delivery_step, confirmation_requested_at, confirmed_at, confirmation_method')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (loadErr) return dbError(c, loadErr.message);
+    if (!order || order.user_id !== auth.userId) return fail(c, 404, 'NOT_FOUND', 'Order not found');
+    if (order.confirmation_method === 'app' && order.confirmed_at) {
+      return c.json({ order: { id: order.id, status: order.status, delivery_step: order.delivery_step, confirmed_at: order.confirmed_at, confirmation_method: 'app' } });
+    }
+    if (!order.confirmation_requested_at) {
+      return fail(c, 409, 'CONFIRMATION_NOT_REQUESTED', 'The rider has not requested delivery confirmation');
+    }
+    if (Date.now() - Date.parse(order.confirmation_requested_at as string) >= DELIVERY_CONFIRMATION_TTL_MS) {
+      return fail(c, 409, 'CONFIRMATION_EXPIRED', 'The confirmation request expired; ask the rider to request again');
+    }
+    if (order.status !== 'dispatched' || order.delivery_step !== 3) {
+      return fail(c, 409, 'BAD_STATE', 'This order is no longer awaiting delivery confirmation');
+    }
+
+    const confirmedAt = new Date().toISOString();
+    const cutoff = new Date(Date.now() - DELIVERY_CONFIRMATION_TTL_MS).toISOString();
+    const { data, error } = await sb
+      .from('orders_reservations')
+      .update({
+        delivery_step: 4,
+        status: 'delivered',
+        confirmed_at: confirmedAt,
+        confirmation_method: 'app',
+        pin_attempts: 0,
+        pin_locked_until: null,
+      })
+      .eq('id', orderId)
+      .eq('user_id', auth.userId)
+      .eq('status', 'dispatched')
+      .eq('delivery_step', 3)
+      .is('confirmed_at', null)
+      .gte('confirmation_requested_at', cutoff)
+      .select('id, status, delivery_step, confirmed_at, confirmation_method')
+      .maybeSingle();
+    if (error) return dbError(c, error.message);
+    if (!data) return fail(c, 409, 'BAD_STATE', 'Order changed; refresh and retry');
+
+    log.verbose('customer confirmed delivery in app', { order: orderId, customer: auth.userId });
+    c.set('auditRecordId', orderId);
+    return c.json({ order: data });
+  })
+
   /**
    * POST /orders/:id/decline — driver passes on a queue ticket. The order
    * returns to every other rider and stops being offered to this one.
@@ -323,11 +429,16 @@ export const orderRouter = new Hono()
       .update({
         delivery_step: body.data.step,
         status: body.data.step === 4 ? 'delivered' : 'dispatched',
+        ...(body.data.step === 4
+          ? { confirmed_at: new Date().toISOString(), confirmation_method: 'pin' }
+          : {}),
         pin_attempts: 0,
         pin_locked_until: null,
       })
       .eq('id', orderId)
+      .eq('status', 'dispatched')
       .eq('delivery_step', order.delivery_step) // guards double-submit
+      .is('confirmed_at', null) // PIN and app confirmation race for the same completion
       .select()
       .maybeSingle();
     if (error) return dbError(c, error.message);

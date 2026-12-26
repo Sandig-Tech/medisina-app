@@ -8,7 +8,7 @@ Keep the database and API authoritative while making chat and role workspaces up
 
 - `apps/web/src/store/medisinaStore.tsx` keeps API results in memory. It does not persist business records to `localStorage` or IndexedDB.
 - `apps/web/src/lib/supabase.ts` uses Supabase's default browser auth storage for the session token. That is separate from business-data caching and should be part of the privacy review.
-- The app has no Realtime subscription. `loadThread()` fetches messages when a conversation opens. The driver interval updates local PIN-lock countdowns and does not call the API.
+- The app has no Realtime subscription. `loadThread()` fetches messages when a conversation opens. The driver polls `GET /orders` every 10 seconds only while an app-confirmation request is pending; local PIN-lock countdowns also update in the UI.
 - Opening an order thread performs authentication and profile reads, an ownership lookup, and a message query. A ping thread also performs authentication and profile reads, a ping ownership lookup, and a message query. Reopening a thread repeats those reads, but the current client does not repeat them in a background poll.
 - `GET /messages` returns the newest 200 messages, oldest first, with `oldest_reached` telling the client whether older history exists. A cursor for older pages is still open.
 - `POST /messages` persists through the API and updates the sender's in-memory list. The other participant receives no event until they reopen the thread or otherwise reload it.
@@ -44,7 +44,7 @@ Do not add end-to-end encryption as a transport patch. The service must let the 
 ### Phase 0: Restore a green baseline
 
 - [x] Resolve the current uncommitted `apps/web/src/App.tsx` change before feature work. It imports the deleted `DemoLogin` module and references `useMedisina` without importing it. `npm run lint` currently fails on both errors.
-- [ ] Correct the stale `docs/system-map/objects/web-pwa.md` reference to `store/fixtures.ts`, which was removed from the current branch.
+- [x] Keep synthetic records inside unit tests instead of pointing to a shared runtime fixture module.
 - [x] Run lint, build, web tests, and API tests on the intended baseline.
 
 ### Phase 1: Fix authoritative stock and order behavior

@@ -83,7 +83,7 @@ store/                     API-backed business data and in-memory view state
 
 ## 5. Data model
 
-Nine core tables — full DDL and RLS in `supabase/migrations/0001_init.sql`, extended by `0002_auth_link.sql` (auth trigger), `0003_api_routes.sql` (API columns), `0004_requested_role.sql` (role requests), `0005_backend_storage.sql` (chat threads, declines, profile fields, and private uploads), `0006_driver_run_withdrawals.sql` (a tenth table for withdrawal reason history and atomic driver actions), and `0007_stock_reservation.sql` (atomic stock reservation, rejection restock, delta adjustment, and publication functions). The Zod package mirrors core records and route payloads in `packages/shared/src/schemas.ts`:
+Nine core tables — full DDL and RLS in `supabase/migrations/0001_init.sql`, extended by `0002_auth_link.sql` (auth trigger), `0003_api_routes.sql` (API columns), `0004_requested_role.sql` (role requests), `0005_backend_storage.sql` (chat threads, declines, profile fields, and private uploads), `0006_driver_run_withdrawals.sql` (a tenth table for withdrawal reason history and atomic driver actions), `0007_stock_reservation.sql` (atomic stock reservation, rejection restock, delta adjustment, and publication functions), and `0008_delivery_confirmation.sql` (app/PIN confirmation plus audited manual stuck-run recovery). The Zod package mirrors core records and route payloads in `packages/shared/src/schemas.ts`:
 
 `users`, `pharmacies`, `medicines`, `store_inventory`, `stock_pings`, `orders_reservations`, `chat_messages`, `medication_schedules`, `audit_logs`
 
@@ -100,7 +100,7 @@ Nine core tables — full DDL and RLS in `supabase/migrations/0001_init.sql`, ex
 | RA 10173 audit trail | `audit_logs` table + `middleware/audit.ts` on all writes |
 | RA 10173 access control | JWT role + per-row ownership checks in the API; Postgres RLS as defence in depth |
 | Pharmacist / rider authority | Role is assigned by staff approval, not self-service ([ADR-0006](./adr/0006-role-requests-approved-by-staff.md)); LTO/PRC checking happens outside the app |
-| Delivery handoff | Pickup PIN checked server-side with a lockout; riders never receive the PIN ([ADR-0007](./adr/0007-api-ownership-and-order-rules.md)) |
+| Delivery handoff | Order owner confirms receipt in app or driver submits the PIN; conditional updates allow only one method to finish the order. Drivers never receive the PIN ([ADR-0007](./adr/0007-api-ownership-and-order-rules.md), [ADR-0013](./adr/0013-two-method-delivery-confirmation.md)) |
 | RA 10173 logging hygiene | Passwords never reach the API; secrets redacted from logs; `debug` logs are local-only ([ADR-0008](./adr/0008-request-logging-and-log-level.md)) |
 
 ## 7. Offline & notifications strategy
@@ -115,7 +115,7 @@ Nine core tables — full DDL and RLS in `supabase/migrations/0001_init.sql`, ex
 | Env | Supabase | Notes |
 | :-- | :-- | :-- |
 | Local dev without backend | not required | API boots, `/api/health` reports `not_configured`; web app shows setup instructions and no role workspace |
-| Local dev with backend | real project | apply migrations `0001`–`0007`; register real accounts and have staff approve/link verified pharmacy accounts; set both `.env` files; Vite proxies `/api` to the API |
+| Local dev with backend | real project | apply migrations `0001`–`0008`; register real accounts and have staff approve/link verified pharmacy accounts; set both `.env` files; Vite proxies `/api` to the API |
 | Staging and production | real project | deploy `apps/web` and `apps/api` as separate Vercel projects; set `VITE_API_URL` and `ALLOWED_ORIGINS` to the matching origins; keep service-role credentials in API environment only |
 
 Environment variables, setup steps, and troubleshooting are in [`workflows/run-the-app.md`](./workflows/run-the-app.md).

@@ -15,7 +15,7 @@ import {
 
 // Mappers are the client's whole data layer now: they turn API rows into the
 // shapes panels render. Raw rows below mirror what GET /stock, /pings,
-// /orders, /reminders and /messages return after migrations 0001-0005.
+// /orders, /reminders and /messages depend on migrations 0001-0008.
 
 const NOW = Date.now();
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
@@ -105,6 +105,9 @@ test('mapOrder maps statuses to rx views and hides the pickup PIN from riders', 
     payment_note: 'COD',
     status: 'pending_verification' as const,
     delivery_step: 1,
+    confirmation_requested_at: null,
+    confirmed_at: null,
+    confirmation_method: null,
     pickup_pin: '4819',
     total_price: 132,
     created_at: iso(60_000),
@@ -124,6 +127,22 @@ test('mapOrder maps statuses to rx views and hides the pickup PIN from riders', 
 
   const forRider = mapOrder(row, { includePin: false });
   assert.equal(forRider.pickupPin, undefined);
+
+  const confirmedRow = {
+    ...row,
+    status: 'delivered' as const,
+    delivery_step: 4,
+    confirmation_requested_at: '2026-12-26T11:45:00.000Z',
+    confirmed_at: '2026-12-26T11:50:00.000Z',
+    confirmation_method: 'app' as const,
+  };
+  const customerConfirmation = mapOrder(confirmedRow, { includePin: true });
+  const riderConfirmation = mapOrder(confirmedRow, { includePin: false });
+  assert.equal(customerConfirmation.confirmationMethod, 'app');
+  assert.equal(customerConfirmation.confirmationRequestedAt, Date.parse(confirmedRow.confirmation_requested_at));
+  assert.equal(customerConfirmation.confirmedAt, Date.parse(confirmedRow.confirmed_at));
+  assert.equal(riderConfirmation.confirmationMethod, 'app');
+  assert.equal(riderConfirmation.pickupPin, undefined);
 
   assert.equal(mapOrder({ ...row, status: 'verified' as const }, { includePin: true }).rxStatus, 'verified');
   assert.equal(mapOrder({ ...row, status: 'dispatched' as const }, { includePin: true }).rxStatus, 'verified');

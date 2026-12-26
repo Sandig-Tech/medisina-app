@@ -31,7 +31,7 @@ npm run dev:api      # → :8787 (boots without Supabase; /health reports state;
 npm run lint         # tsc across workspaces — run before finishing
 ```
 
-The app requires an authenticated Supabase account to open a role workspace. Without Supabase configuration, it shows setup instructions. To run it with real data, create a Supabase project, apply `supabase/migrations/` in order (`0001`–`0005`), and configure the API (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`, optional `LOG_LEVEL`) and web (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) environment files. The app creates no sample records. See [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md) for setup, an authenticated walkthrough, deployment notes, and troubleshooting.
+The app requires an authenticated Supabase account to open a role workspace. Without Supabase configuration, it shows setup instructions. To run it with real data, create a Supabase project, apply `supabase/migrations/` in order (`0001`–`0008`), and configure the API (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`, optional `LOG_LEVEL`) and web (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) environment files. The app creates no sample records. See [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md) for setup, an authenticated walkthrough, deployment notes, and troubleshooting.
 
 ## Docs
 

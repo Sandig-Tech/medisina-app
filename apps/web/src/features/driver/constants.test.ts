@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildPinRequestMessage } from './constants';
+import { DELIVERY_CONFIRMATION_TTL_MS } from '@medisina/shared';
+import { deliveryConfirmationState } from '../../store/deliveryConfirmation';
 
-test('PIN request asks for the delivery PIN without claiming delivery is complete', () => {
-  const message = buildPinRequestMessage('Alex', '#MDS-1234');
-
-  assert.match(message, /ready to complete delivery/);
-  assert.match(message, /4-digit delivery PIN/);
-  assert.doesNotMatch(message, /have delivered|pickup PIN/i);
+test('delivery confirmation state expires after 15 minutes and confirmed state wins', () => {
+  const now = Date.parse('2026-12-26T12:00:00.000Z');
+  assert.equal(deliveryConfirmationState(undefined, undefined, now), 'not_requested');
+  assert.equal(deliveryConfirmationState(now - DELIVERY_CONFIRMATION_TTL_MS + 1, undefined, now), 'pending');
+  assert.equal(deliveryConfirmationState(now - DELIVERY_CONFIRMATION_TTL_MS, undefined, now), 'expired');
+  assert.equal(deliveryConfirmationState(now - DELIVERY_CONFIRMATION_TTL_MS * 2, now, now), 'confirmed');
 });

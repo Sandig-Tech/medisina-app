@@ -5,8 +5,8 @@ import { displayOrderNumber } from '../../store/mappers';
 const DELIVERY_STEP_DETAILS = [
   'Go to the pickup botica and collect the order.',
   'Head to the customer drop-off with the order.',
-  'At drop-off, ask the customer for their 4-digit delivery PIN.',
-  'Delivery confirmed with the customer’s PIN.',
+  'At drop-off, ask the customer to confirm in the app or provide their 4-digit PIN.',
+  'Delivery confirmation received.',
 ] as const;
 
 interface ActiveRunTabProps {
@@ -18,12 +18,12 @@ interface ActiveRunTabProps {
   isPinLocked: boolean;
   pinError: { orderId: string; message: string } | null;
   remainingLockSeconds: number;
-  isPinRequestLocked: boolean;
-  pinRequestRemainingSeconds: number;
+  confirmationPending: boolean;
+  requestingConfirmation: boolean;
   remainingPinAttempts: number;
   onDeliveryPinChange: (value: string) => void;
   onConfirmDelivery: () => void;
-  onAskCustomerForPin: () => void;
+  onRequestCustomerConfirmation: () => void;
   onAdvanceStep: () => void;
   onOpenChat: () => void;
   onSelectActiveRun: (orderId: string) => void;
@@ -39,12 +39,12 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
   isPinLocked,
   pinError,
   remainingLockSeconds,
-  isPinRequestLocked,
-  pinRequestRemainingSeconds,
+  confirmationPending,
+  requestingConfirmation,
   remainingPinAttempts,
   onDeliveryPinChange,
   onConfirmDelivery,
-  onAskCustomerForPin,
+  onRequestCustomerConfirmation,
   onAdvanceStep,
   onOpenChat,
   onSelectActiveRun,
@@ -177,11 +177,29 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
       <footer className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
         {activeOrder.deliveryStep === 3 ? (
           <>
+            {confirmationPending ? (
+              <p role="status" className="rounded-md bg-primary-container px-gutter-md py-gutter-sm font-label text-label-md text-on-primary-container">
+                Waiting for customer confirmation… The request expires after 15 minutes.
+              </p>
+            ) : (
+              <button
+                type="button"
+                disabled={requestingConfirmation}
+                onClick={onRequestCustomerConfirmation}
+                className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-65"
+              >
+                {requestingConfirmation
+                  ? 'Requesting confirmation…'
+                  : activeOrder.confirmationRequestedAt
+                    ? 'Request app confirmation again'
+                    : 'Ask customer to confirm in app'}
+              </button>
+            )}
             <label
               htmlFor="delivery-pin"
               className="font-label text-label-sm text-on-surface"
             >
-              Customer&apos;s delivery PIN
+              PIN fallback (if the customer cannot confirm in app)
             </label>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-gutter-sm">
               <input
@@ -236,16 +254,6 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
                 Too many failed attempts. Try again in {remainingLockSeconds} seconds.
               </p>
             )}
-            <button
-              type="button"
-              disabled={isPinRequestLocked}
-              onClick={onAskCustomerForPin}
-              className="min-h-[48px] w-full rounded-md border border-outline-variant bg-surface-container-lowest text-primary font-label text-label-lg hover:bg-surface-container-low disabled:opacity-65 transition-colors"
-            >
-              {isPinRequestLocked
-                ? `Request sent (${pinRequestRemainingSeconds}s)`
-                : 'Ask customer for PIN'}
-            </button>
           </>
         ) : (
           <button
@@ -259,7 +267,7 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
         )}
         {activeOrder.deliveryStep === 4 && (
           <p role="status" className="font-label text-label-sm text-success">
-            PIN verified
+            {activeOrder.confirmationMethod === 'app' ? 'Confirmed by customer in app' : 'PIN verified'}
           </p>
         )}
         <button

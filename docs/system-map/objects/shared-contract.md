@@ -20,6 +20,7 @@ implementation: Zod schemas validate API requests and describe persisted records
 - `StockSearchQuery` validates `GET /stock?q=`. Stock publication requires a positive integer quantity and a positive unit price.
 - `UpdateStockRequest` accepts a non-zero `stock_delta` instead of an absolute `stock_count`, plus optional `unit_price` and `recommended_dosage`; the server applies the delta to the stored row.
 - `AdvanceDeliveryRequest` allows steps 2, 3, and 4. The API requires the customer's PIN at step 4.
+- `Order` includes nullable delivery confirmation request/completion timestamps and the `pin` or `app` confirmation method. The shared confirmation TTL is 15 minutes.
 - `WithdrawDriverRunRequest` requires a 1–300 character reason for `POST /orders/:id/withdraw`; the database function repeats the check.
 - Chat messages have exactly one parent: `order_id` or `ping_id`. Ping threads use the pharmacist channel.
 - Upload requests use multipart form data and are validated by `apps/api/src/routes/uploads.ts` at the HTTP boundary.

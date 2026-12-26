@@ -39,6 +39,9 @@ export type PingStatus = z.infer<typeof PingStatus>;
 export const ReminderStatus = z.enum(['pending', 'taken', 'snoozed']);
 export type ReminderStatus = z.infer<typeof ReminderStatus>;
 
+/** A customer has 15 minutes to confirm an in-transit delivery request. */
+export const DELIVERY_CONFIRMATION_TTL_MS = 15 * 60_000;
+
 /* ── Domain records (DB rows) ──────────────────────────────────────── */
 
 export const User = z.object({
@@ -119,6 +122,9 @@ export const Order = z.object({
   payment_note: z.string().nullable(),
   status: OrderStatus,
   delivery_step: DeliveryStep,
+  confirmation_requested_at: z.string().datetime().nullable(),
+  confirmed_at: z.string().datetime().nullable(),
+  confirmation_method: z.enum(['pin', 'app']).nullable(),
   pickup_pin: z.string().length(4),
   total_price: z.number().nonnegative(),
   created_at: z.string().datetime(),
