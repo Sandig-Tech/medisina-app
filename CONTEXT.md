@@ -13,7 +13,7 @@ Medisina is a healthcare-access PWA for patients, independent pharmacies (*botic
 | How do I run or change the app? | [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md) and [`docs/workflows/add-a-feature.md`](./docs/workflows/add-a-feature.md) |
 | What do domain terms mean? | [`docs/glossary.md`](./docs/glossary.md) |
 | How do sign-in, roles, role requests, API ownership rules, logging, and the single-store rule work, and why? | [`docs/adr/0005`](./docs/adr/0005-supabase-auth-server-decides-role.md) to [`0010`](./docs/adr/0010-api-single-store.md), and the [sign-in card](./docs/system-map/processes/sign-in-and-role.md) |
-| What is the planned role UI and three-person demo flow? | [`uiplan.md`](./uiplan.md) and [`docs/sandbox-demo.md`](./docs/sandbox-demo.md). The plan separates the current API-backed behavior from planned cross-device sandbox work. |
+| What is the planned role UI and authenticated cross-role walkthrough? | [`uiplan.md`](./uiplan.md) and [`docs/sandbox-demo.md`](./docs/sandbox-demo.md). The plan separates current API-backed behavior from planned cross-device work. |
 
 ## Context loading
 

@@ -4,7 +4,7 @@ Web-based healthcare access platform (PWA) for the Sayre Highway corridor in Buk
 
 **Product goal:** reduce fragmented medicine stock visibility ("pharmacy hopping") and post-purchase dosing confusion through real-time stock checks, pre-ordering, Picture-to-Stock inventory entry, role-separated chats, and offline pill reminders.
 
-**Current build:** the web PWA reads and writes only through the Hono API ([ADR-0010](./docs/adr/0010-api-single-store.md)) — there is no local demo state and no client seed data. The API and SQL migrations are checked in, and the web can sign users in through Supabase (live mode), but a live project has not been provisioned yet, so end-to-end behavior is unverified. Use the tracker and system map for as-built status.
+**Current build:** the web PWA reads and writes only through the Hono API ([ADR-0010](./docs/adr/0010-api-single-store.md)) — there is no local demo state and no client seed data. The API and SQL migrations are checked in, and the web signs users in through Supabase Auth, but a live project has not been provisioned yet, so end-to-end behavior is unverified. Use the tracker and system map for as-built status.
 
 ## Structure
 
@@ -37,7 +37,7 @@ The app requires an authenticated Supabase account to open a role workspace. Wit
 
 - [Architecture](./docs/architecture.md) — system design, diagrams, request lifecycle
 - [Glossary](./docs/glossary.md) — domain terms (*botica*, *reseta*, PNDF, …)
-- [ADRs](./docs/adr/) — why the system is shaped this way (auth, role requests, API ownership rules, logging, demo/live modes, API as the single store: 0005–0010)
-- [Workflows](./docs/workflows/) — how to run (demo and live mode) and how to add a feature
+- [ADRs](./docs/adr/) — why the system is shaped this way (auth, role requests, API ownership rules, logging, authenticated workspaces, API as the single store: 0005–0010)
+- [Workflows](./docs/workflows/) — how to run the app and how to add a feature
 - [Agent context](./CONTEXT.md) — task-based reading routes for different AI tools
 - [1.2 Pharmacist Interface REST API Specification](./docs/pharmacist-api-spec.md) — language-agnostic REST contract & attributes
