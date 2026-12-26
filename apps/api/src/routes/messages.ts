@@ -9,9 +9,9 @@ import { canUseThread, canUsePingThread, type OrderRef } from '../lib/access';
 /**
  * Chat. Two isolated channels per order (pharmacist_to_customer,
  * driver_to_customer) plus one pharmacist_to_customer thread per stock ping,
- * so a customer can talk to a botica before any order exists. Realtime
- * delivery (B10) comes later; this is the persistence + access-control
- * half, so clients poll until then.
+ * so a customer can talk to a botica before any order exists. This is the persistence
+ * and access-control half; migration 0009 broadcasts new rows over Realtime.
+ * Its can_use_chat_topic function mirrors lib/access.ts.
  */
 
 type ThreadTarget =
