@@ -593,6 +593,17 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     },
 
+    receiveThreadMessage: (target, row) => {
+      const viewer = viewerRef.current;
+      if (!viewer) return;
+      const key = mappers.threadKey(target);
+      const mapped = mappers.mapMessage(row, viewer.id);
+      setState((prev) => ({
+        ...prev,
+        threads: { ...prev.threads, [key]: mappers.mergeMessages(prev.threads[key] ?? [], [mapped]) },
+      }));
+    },
+
     sendThreadMessage: async (target, text) => {
       const viewer = viewerRef.current;
       if (!viewer) return;

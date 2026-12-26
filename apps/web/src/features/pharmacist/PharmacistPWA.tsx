@@ -12,6 +12,7 @@ import {
   PrescriptionPreviewModal,
   PrescriptionsPanel,
 } from './index';
+import { useThreadRealtime } from '../../hooks/useThreadRealtime';
 import { SalesPanel } from './SalesPanel';
 import { PharmacistProfilePanel } from './PharmacistProfilePanel';
 import { BottomNavigation } from '../shared/BottomNavigation';
@@ -103,6 +104,8 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
   );
 
   // Fetch the conversation when a chat opens (order channel or ping thread).
+  useThreadRealtime(activeChatCustomer?.thread ?? null);
+
   useEffect(() => {
     if (activeChatCustomer) void loadThread(activeChatCustomer.thread);
   }, [activeChatCustomer, loadThread]);

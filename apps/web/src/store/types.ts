@@ -1,3 +1,4 @@
+import type { MessageRow } from './mappers';
 /**
  * Store types — the shapes of all app state and the context contract.
  * Split from medisinaStore.tsx for readability. Re-exported by
@@ -222,5 +223,7 @@ export interface MedisinaContextValue extends MedisinaState {
   snoozeReminder: (reminderId: string) => Promise<void>;
   /** Fetches a thread's messages into state.threads. */
   loadThread: (target: ThreadTarget) => Promise<void>;
+  /** Merges a message delivered by Realtime into state.threads. */
+  receiveThreadMessage: (target: ThreadTarget, row: MessageRow) => void;
   sendThreadMessage: (target: ThreadTarget, text: string) => Promise<void>;
 }

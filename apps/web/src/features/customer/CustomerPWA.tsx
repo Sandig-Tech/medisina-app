@@ -6,6 +6,7 @@ import {
   type StockItem,
   type ThreadTarget,
 } from '../../store/medisinaStore';
+import { useThreadRealtime } from '../../hooks/useThreadRealtime';
 import { displayOrderNumber } from '../../store/mappers';
 import { HomePanel } from './HomePanel';
 import { ProfilePanel } from './ProfilePanel';
@@ -134,17 +135,16 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const pharmaMessages = pharmaTarget ? (threads[threadKey(pharmaTarget)] ?? []) : [];
   const driverMessages = driverTarget ? (threads[threadKey(driverTarget)] ?? []) : [];
 
-  // Fetch the active thread's messages when shown and keep them fresh while
-  // the Chats tab is open.
+  useThreadRealtime(
+    activeTab === 'chats' ? (chatChannel === 'pharma' ? pharmaTarget : driverTarget) : null
+  );
+
+  // Fetch the active thread's messages when shown.
   useEffect(() => {
     if (activeTab !== 'chats') return;
     const target = chatChannel === 'pharma' ? pharmaTarget : driverTarget;
     if (!target) return;
     void loadThread(target);
-    const intervalId = window.setInterval(() => {
-      void loadThread(target);
-    }, 10_000);
-    return () => window.clearInterval(intervalId);
   }, [activeTab, chatChannel, pharmaTarget, driverTarget, loadThread]);
 
   const activeOrderStatusText = useMemo(() => {

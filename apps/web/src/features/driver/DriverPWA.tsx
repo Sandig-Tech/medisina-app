@@ -5,6 +5,7 @@ import {
   useMedisina,
   type ThreadTarget,
 } from '../../store/medisinaStore';
+import { useThreadRealtime } from '../../hooks/useThreadRealtime';
 import { ActiveRunTab } from './ActiveRunTab';
 import { ChatTab } from './ChatTab';
 import { DriverHeader } from './DriverHeader';
@@ -94,6 +95,8 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     [selectedChatOrder]
   );
   const driverMessages = chatTarget ? (threads[threadKey(chatTarget)] ?? []) : [];
+
+  useThreadRealtime(activeTab === 'chat' ? chatTarget : null);
 
   useEffect(() => {
     if (activeTab === 'chat' && chatTarget) void loadThread(chatTarget);
