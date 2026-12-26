@@ -16,6 +16,15 @@ This reference describes the driver-facing endpoints implemented in `apps/api`. 
 
 There is no separate driver queue, profile, or location endpoint: the queue and active-run summary are derived from `GET /api/orders`. The web driver interface calls these routes through the store — `refresh()` loads them on sign-in and actions update in-memory state after API success (ADR-0010).
 
+## Driver UI behavior backed by this API
+
+Recent driver interface updates reuse the routes and payloads documented here; they do not add or change API endpoints.
+
+- `GET /api/orders` supplies both available tickets and the driver's assigned runs. The queue can filter available and active runs. When multiple runs are assigned, the Active trip and Chats views let the driver select an order and show compact order references; the full IDs remain unchanged. **Start Active Run** selects that order and opens Active trip locally; selecting a run does not write to the API.
+- Each chat tab is scoped to one assigned order. Selecting a chat loads that order's existing `driver_to_customer` thread; messages, quick replies, and **Ask customer for PIN** use `POST /api/messages`. The PIN request has a 30-second client-side repeat cooldown.
+- Before pickup, the Active trip view provides an icon-only withdrawal control that opens the reason flow for `POST /api/orders/{order_id}/withdraw`.
+- At delivery step 3, **Complete Delivery** submits the four-digit PIN through `POST /api/orders/{order_id}/step` with `step: 4`. The displayed remaining-attempt count and local lockout are client-side feedback, not authoritative; they can diverge from server state and reset when the driver view reloads. The server's persisted PIN attempt counter and lockout remain authoritative.
+
 ## Conventions
 
 - **Base path:** `/api`. For local development, the API listens on `http://localhost:8787`; the web dev server proxies `/api`.

@@ -161,6 +161,13 @@ export function threadQuery(target: ThreadTarget): string {
     : `ping_id=${encodeURIComponent(target.pingId)}&channel=pharmacist_to_customer`;
 }
 
+/** Shortens UUID-backed order references for display without changing stored identifiers. */
+export function displayOrderNumber(orderNumber: string): string {
+  const match = /^(#MDS-)([0-9A-F]{32})$/i.exec(orderNumber);
+  if (!match) return orderNumber;
+  return `${match[1]}${match[2].slice(0, 6)}`;
+}
+
 /* ── Row → display mappers ───────────────────────────────────────────── */
 
 export function mapStockItem(row: InventoryRow): StockItem {
@@ -261,14 +268,16 @@ export function mapDriverQueue(rows: OrderRow[], viewerId: string): DriverQueueT
       const pharmacy = first(row.pharmacies);
       const inventory = first(row.store_inventory);
       const med = first(inventory?.medicines);
-      const destination = row.dropoff_address || 'Address pending';
       return {
         id: row.id,
         orderNumber: `Order ${row.order_number}`,
-        routeLabel: `${pharmacy?.name ?? 'Botica'} → ${destination}`,
+        pickupName: pharmacy?.name ?? 'Botica',
+        pickupAddress: pharmacy?.address ?? '',
+        dropoffAddress: row.dropoff_address || 'Address pending',
         medSummary: `${medName(med)} (${row.quantity})`,
         patientName: row.patient_name ?? 'Patient',
         totalPrice: Number(row.total_price),
+        deliveryStep: row.delivery_step,
         accepted: row.driver_id === viewerId,
       };
     });

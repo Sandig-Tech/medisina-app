@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { StockItem } from '../../store/medisinaStore';
 import { SignedImage } from '../shared/SignedImage';
 
@@ -135,7 +135,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
                   </h3>
 
                   <div className="flex flex-wrap items-center gap-gutter-sm">
-                    <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                    <span className="money-amount text-mono-md text-on-surface">
                       ₱{item.basePrice.toFixed(2)}
                     </span>
                     <span className="font-body text-label-sm text-on-surface-variant truncate">

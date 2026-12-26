@@ -87,10 +87,13 @@ export interface DriverQueueTicket {
   /** Same uuid as the underlying order. */
   id: string;
   orderNumber: string;
-  routeLabel: string;
+  pickupName: string;
+  pickupAddress: string;
+  dropoffAddress: string;
   medSummary: string;
   patientName: string;
   totalPrice: number;
+  deliveryStep: number;
   /** This driver already claimed the ticket (status dispatched). */
   accepted: boolean;
 }

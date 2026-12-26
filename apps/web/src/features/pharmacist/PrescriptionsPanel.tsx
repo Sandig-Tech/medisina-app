@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ResetaOrder } from '../../store/medisinaStore';
 import { PRESCRIPTION_REJECTION_REASONS } from './formConstants';
 import { SearchFilterBar } from './SearchFilterBar';
@@ -138,7 +138,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                       <strong className="text-on-surface">{order.patientName}</strong> ·{' '}
                       {order.seniorDiscountApplied ? 'Senior 20%' : 'Regular'}
                     </p>
-                    <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                    <span className="money-amount text-mono-md text-on-surface">
                       ₱{order.totalPrice.toFixed(2)}
                     </span>
                   </div>

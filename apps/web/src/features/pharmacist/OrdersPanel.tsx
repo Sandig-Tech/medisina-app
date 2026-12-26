@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ResetaOrder, StockPing } from '../../store/medisinaStore';
 import { SearchFilterBar } from './SearchFilterBar';
 import {
@@ -181,7 +181,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                       </div>
                       <p className="font-body text-body-md text-on-surface-variant mt-gutter-xs">
                         {order.medSummary} ·{' '}
-                        <span className="font-mono tabular-nums text-on-surface">
+                        <span className="money-amount text-on-surface">
                           ₱{order.totalPrice.toFixed(2)}
                         </span>{' '}
                         · {order.seniorDiscountApplied ? 'Senior 20%' : 'Regular'}

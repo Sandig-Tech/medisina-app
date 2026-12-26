@@ -10,18 +10,21 @@ const REASONS = [
 
 interface WithdrawRunModalProps {
   orderNumber: string;
+  error?: string | null;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<boolean>;
 }
 
 export const WithdrawRunModal: React.FC<WithdrawRunModalProps> = ({
   orderNumber,
+  error,
   onClose,
   onConfirm,
 }) => {
   const [reason, setReason] = useState<(typeof REASONS)[number]>(REASONS[0]);
   const [details, setDetails] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [requestFailed, setRequestFailed] = useState(false);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -29,7 +32,11 @@ export const WithdrawRunModal: React.FC<WithdrawRunModalProps> = ({
     if (!explanation || submitting) return;
     setSubmitting(true);
     try {
-      if (await onConfirm(explanation)) onClose();
+      if (await onConfirm(explanation)) {
+        onClose();
+      } else {
+        setRequestFailed(true);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -52,6 +59,11 @@ export const WithdrawRunModal: React.FC<WithdrawRunModalProps> = ({
           <h2 id="withdraw-run-title" className="font-headline text-headline-md text-on-surface">Withdraw {orderNumber}?</h2>
           <p className="mt-gutter-xs font-body text-body-md text-on-surface-variant">You can withdraw only before pickup. The delivery will return to the shared queue.</p>
         </div>
+        {requestFailed && (
+          <p role="alert" className="rounded-md bg-error-container p-gutter-sm font-body text-label-sm text-on-error-container">
+            {error ?? 'Withdrawal was not completed. Check the run status and try again.'}
+          </p>
+        )}
         <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface">
           Reason
           <select

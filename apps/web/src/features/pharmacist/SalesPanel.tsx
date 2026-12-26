@@ -25,7 +25,7 @@ export const SalesPanel: React.FC<{ orders: ResetaOrder[] }> = ({ orders }) => {
               <p className="mt-1 font-body text-body-md text-on-surface-variant">{order.patientName} · {order.shortMed}</p>
               <p className="mt-1 font-label text-label-sm text-secondary">Completed {new Date(order.createdAt).toLocaleDateString()}</p>
             </div>
-            <span className="shrink-0 font-mono text-mono-md text-primary">₱{order.totalPrice.toFixed(2)}</span>
+            <span className="shrink-0 money-amount text-mono-md text-primary">₱{order.totalPrice.toFixed(2)}</span>
           </div>
           <button type="button" onClick={() => setReceiptOrder(order)} className="mt-gutter-md min-h-[44px] w-full rounded-md border border-outline-variant font-label text-label-sm text-primary">Open digital receipt</button>
         </article>
@@ -45,7 +45,7 @@ export const SalesPanel: React.FC<{ orders: ResetaOrder[] }> = ({ orders }) => {
               <div className="flex justify-between gap-gutter-md"><dt>Customer</dt><dd className="text-right">{receiptOrder.patientName}</dd></div>
               <div className="flex justify-between gap-gutter-md"><dt>Medicine</dt><dd className="text-right">{receiptOrder.medSummary}</dd></div>
               <div className="flex justify-between gap-gutter-md"><dt>Payment</dt><dd className="text-right">{receiptOrder.paymentNote}</dd></div>
-              <div className="flex justify-between gap-gutter-md font-label"><dt>Total</dt><dd>₱{receiptOrder.totalPrice.toFixed(2)}</dd></div>
+              <div className="flex justify-between gap-gutter-md font-label"><dt>Total</dt><dd className="money-amount">₱{receiptOrder.totalPrice.toFixed(2)}</dd></div>
             </dl>
             <p className="mt-gutter-md font-body text-label-sm text-on-surface-variant">Record preview only. This is not an official tax receipt.</p>
             <button type="button" onClick={() => setReceiptOrder(null)} className="mt-gutter-lg min-h-[48px] w-full rounded-md bg-primary font-label text-label-lg text-on-primary">Done</button>

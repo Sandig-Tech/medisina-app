@@ -1,4 +1,4 @@
-﻿import React, { useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { uploadImage } from '../../../lib/api';
 import type { PublishStockResult } from '../../../store/types';
 import {
@@ -352,7 +352,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
                   required
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
-                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums"
+                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant money-amount text-mono-md text-on-surface"
                 />
               </label>
               <label className="flex flex-col gap-gutter-xs">

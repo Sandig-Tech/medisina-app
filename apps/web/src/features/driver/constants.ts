@@ -4,5 +4,5 @@ export function buildPinRequestMessage(
   driverName: string,
   orderNumber: string
 ): string {
-  return `Hi, this is ${driverName}, your rider. I have delivered your order ${orderNumber}. Please give me your 4-digit pickup PIN so I can confirm the delivery. Thank you!`;
+  return `Hi, this is ${driverName}, your rider. I'm ready to complete delivery for order ${orderNumber}. Please share your 4-digit delivery PIN so I can confirm it. Thank you!`;
 }

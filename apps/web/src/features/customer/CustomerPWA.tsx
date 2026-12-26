@@ -6,6 +6,7 @@ import {
   type StockItem,
   type ThreadTarget,
 } from '../../store/medisinaStore';
+import { displayOrderNumber } from '../../store/mappers';
 import { HomePanel } from './HomePanel';
 import { ProfilePanel } from './ProfilePanel';
 import { BottomNavigation } from '../shared/BottomNavigation';
@@ -45,6 +46,8 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const [profileSection, setProfileSection] = useState<ProfileSection>('details');
   const [chatChannel, setChatChannel] = useState<ChatChannel>('pharma');
   const [selectedOrderId, setSelectedOrderId] = useState('');
+  const [orderSubmitting, setOrderSubmitting] = useState(false);
+  const [checkoutFailed, setCheckoutFailed] = useState(false);
   /** Open ping conversation selected in the pharmacist chat pane (null = order chat). */
   const [pingTargetId, setPingTargetId] = useState<string | null>(null);
   const [modalItem, setModalItem] = useState<StockItem | null>(null);
@@ -75,6 +78,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const activeOrder = useMemo(
     () => resetaOrders.find((order) => order.id === selectedOrderId) ?? resetaOrders[0],
     [resetaOrders, selectedOrderId]
+  );
+  const driverChatOrders = useMemo(
+    () => resetaOrders.filter((order) => order.driverAssigned),
+    [resetaOrders]
   );
 
   // Two chat threads per order, plus one ad-hoc thread per stock ping — the
@@ -122,6 +129,19 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     }
   }, [activeOrder]);
 
+  const activeOrderIndex = activeOrder
+    ? resetaOrders.findIndex((order) => order.id === activeOrder.id) + 1
+    : 0;
+  const preorderQuantities = modalItem
+    ? [10, 15, 30].filter((quantity) => quantity <= modalItem.stockCount)
+    : [];
+  const quantityChoices =
+    preorderQuantities.length > 0
+      ? preorderQuantities
+      : modalItem && modalItem.stockCount > 0
+        ? [modalItem.stockCount]
+        : [];
+
   const driverChatStatus = activeOrder
     ? activeOrder.deliveryStep === 4
       ? 'Delivered'
@@ -147,7 +167,9 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
   const handleOpenModal = (item: StockItem) => {
     setModalItem(item);
-    setPreorderQty(30);
+    const quantities = [10, 15, 30].filter((quantity) => quantity <= item.stockCount);
+    setPreorderQty(quantities[quantities.length - 1] ?? item.stockCount);
+    setCheckoutFailed(false);
     setResetaFilename('No prescription photo selected');
     setResetaUploadPath(null);
     setCheckoutDetails({
@@ -160,22 +182,36 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   };
 
   const handleConfirmPreorder = async () => {
-    if (!modalItem) return;
+    if (!modalItem || orderSubmitting) return;
     if (!checkoutDetails.patientName.trim() || !checkoutDetails.phone.trim() || !checkoutDetails.dropoffAddress.trim()) {
       showToast('Enter the recipient, phone number, and delivery address.');
       return;
     }
-    const created = await createPreorder(modalItem, preorderQty, {
-      ...checkoutDetails,
-      rxImageUrl: resetaUploadPath ?? undefined,
-    });
-    setModalItem(null);
-    if (!created) return; // API rejected it — state.error carries the reason
-    setSelectedOrderId(created.id);
-    setResetaUploadPath(null);
-    setActiveTab('profile');
-    setProfileSection('orders');
-    showToast(`Order ${created.orderNumber} sent to the pharmacy.`);
+    if (!quantityChoices.includes(preorderQty)) {
+      showToast('Choose a quantity that is currently in stock.');
+      return;
+    }
+
+    setOrderSubmitting(true);
+    try {
+      const created = await createPreorder(modalItem, preorderQty, {
+        ...checkoutDetails,
+        rxImageUrl: resetaUploadPath ?? undefined,
+      });
+      if (!created) {
+        setCheckoutFailed(true);
+        return;
+      }
+      setCheckoutFailed(false);
+      setModalItem(null);
+      setSelectedOrderId(created.id);
+      setResetaUploadPath(null);
+      setActiveTab('profile');
+      setProfileSection('orders');
+      showToast(`Order ${created.orderNumber} sent to the pharmacy.`);
+    } finally {
+      setOrderSubmitting(false);
+    }
   };
 
   const handlePing = async (item: StockItem) => {
@@ -267,57 +303,68 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
         {activeOrder && (
           <section
             aria-label="Active order status"
-            className="bg-primary-container text-on-primary-container rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm"
+            className="flex flex-col gap-gutter-sm rounded-md bg-primary-container p-gutter-md text-on-primary-container"
           >
-            <div className="flex flex-col gap-gutter-xs min-w-0">
-              <div className="flex items-center gap-gutter-sm flex-wrap">
-                <span className="font-mono text-mono-sm text-primary bg-surface-container-lowest px-gutter-xs py-gutter-xs rounded-sm tabular-nums">
-                  {activeOrder.orderNumber}
+            <div className="flex min-w-0 items-center gap-gutter-sm">
+              {resetaOrders.length > 1 ? (
+                <label className="relative min-w-0 flex-1">
+                  <span className="sr-only">Select an order</span>
+                  <select
+                    value={activeOrder.id}
+                    onChange={(event) => {
+                      setSelectedOrderId(event.target.value);
+                      setPingTargetId(null);
+                    }}
+                    aria-label={`Select order ${activeOrderIndex} of ${resetaOrders.length}`}
+                    title={activeOrder.orderNumber}
+                    className="min-h-[40px] w-full min-w-0 appearance-none truncate rounded-md border border-primary/20 bg-surface-container-lowest px-gutter-sm pr-9 font-label text-label-sm text-on-surface"
+                  >
+                    {resetaOrders.map((order) => (
+                      <option key={order.id} value={order.id}>
+                        {displayOrderNumber(order.orderNumber)} · {order.patientName || 'Patient'}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="material-symbols-outlined pointer-events-none absolute right-gutter-sm top-1/2 -translate-y-1/2 text-body-md text-on-surface-variant" aria-hidden="true">
+                    expand_more
+                  </span>
+                </label>
+              ) : (
+                <span title={activeOrder.orderNumber} className="min-h-[40px] min-w-0 flex-1 truncate rounded-md border border-primary/20 bg-surface-container-lowest px-gutter-sm py-gutter-sm font-label text-label-sm text-on-surface">
+                  {displayOrderNumber(activeOrder.orderNumber)} · {activeOrder.patientName || 'Patient'}
                 </span>
-                <span className="font-label text-label-sm text-on-primary">
-                  {activeOrderStatusText}
-                </span>
-              </div>
-              <p className="font-body text-body-md text-on-primary-container truncate">{activeOrder.shortMed}</p>
-              {activeOrder.deliveryStep === 3 && activeOrder.pickupPin && (
-                <div className="mt-gutter-xs inline-flex items-center gap-gutter-sm rounded-md border border-primary/30 bg-surface-container-lowest px-gutter-md py-gutter-xs text-on-surface">
-                  <span className="font-label text-label-sm text-on-surface-variant">Give this PIN to your rider</span>
-                  <strong className="font-mono text-headline-sm tracking-widest text-primary tabular-nums">{activeOrder.pickupPin}</strong>
-                </div>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('chats');
+                  setPingTargetId(null);
+                  setChatChannel(activeOrder.driverAssigned ? 'driver' : 'pharma');
+                }}
+                aria-label={`Open chat for order ${activeOrder.orderNumber}`}
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary transition-colors duration-state-change ease-state-change hover:bg-primary/90"
+              >
+                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                  chat
+                </span>
+              </button>
             </div>
-            {resetaOrders.length > 1 && (
-              <label className="flex shrink-0 flex-col gap-gutter-xs rounded-md border border-primary/35 bg-surface-container-lowest px-gutter-sm py-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface-variant">Selected order · {resetaOrders.length} total</span>
-                <select
-                  value={activeOrder.id}
-                  onChange={(event) => {
-                    setSelectedOrderId(event.target.value);
-                    setPingTargetId(null);
-                  }}
-                  aria-label={`Select delivery order, ${resetaOrders.length} total`}
-                  className="max-w-[180px] min-h-[40px] rounded-sm bg-surface-container-low px-gutter-sm font-label text-label-sm text-on-surface"
-                >
-                  {resetaOrders.map((order) => (
-                    <option key={order.id} value={order.id}>{order.orderNumber} · {order.patientName}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('chats');
-                setPingTargetId(null);
-                setChatChannel(activeOrder.driverAssigned ? 'driver' : 'pharma');
-              }}
-              aria-label="Message driver or pharmacist"
-              className="inline-flex size-10 items-center justify-center rounded-md bg-primary text-on-primary shrink-0 hover:bg-primary/90 transition-colors duration-state-change ease-state-change"
-            >
-              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                chat
+            <div className="flex min-w-0 flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs">
+              <span className="rounded-DEFAULT bg-primary px-gutter-sm py-gutter-xs font-label text-label-sm text-on-primary">
+                {activeOrderStatusText}
               </span>
-            </button>
+              <p className="min-w-0 truncate font-body text-body-md text-on-primary-container">
+                {activeOrder.shortMed}
+              </p>
+            </div>
+            {activeOrder.deliveryStep === 3 && activeOrder.pickupPin && (
+              <p className="flex flex-wrap items-center gap-gutter-xs font-body text-body-md text-on-primary-container">
+                <span>Give this delivery PIN to your rider:</span>
+                <strong className="rounded-sm bg-primary/10 px-gutter-sm py-gutter-xs font-mono text-mono-md font-semibold tracking-wide text-primary tabular-nums">
+                  {activeOrder.pickupPin}
+                </strong>
+              </p>
+            )}
           </section>
         )}
 
@@ -478,7 +525,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                             </p>
                           </div>
                           <div className="text-right shrink-0">
-                            <p className="font-mono text-mono-md text-primary tabular-nums">
+                            <p className="money-amount text-mono-md text-primary">
                               {formatPrice(item.basePrice)}
                             </p>
                             <p className="font-body text-label-sm text-on-surface-variant">
@@ -491,10 +538,11 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                           {isConfirmed ? (
                             <button
                               type="button"
+                              disabled={item.stockCount === 0}
                               onClick={() => handleOpenModal(item)}
-                              className="flex-1 inline-flex items-center justify-center min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change whitespace-nowrap"
+                              className="flex-1 inline-flex items-center justify-center min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                              Pre-Order with Reseta
+                              {item.stockCount === 0 ? 'Out of stock' : 'Pre-Order with Reseta'}
                             </button>
                           ) : (
                             <button
@@ -624,24 +672,45 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                 <button
                   type="button"
                   onClick={() => setChatChannel('pharma')}
-                  className={`min-h-[40px] rounded-DEFAULT font-label text-label-sm whitespace-nowrap transition-colors ${
+                  aria-label={activeOrder
+                    ? `Pharmacist chat for order ${activeOrder.orderNumber}, ${activeOrder.patientName}`
+                    : 'Pharmacist chat'}
+                  className={`flex min-h-[56px] min-w-0 flex-col items-start justify-center gap-gutter-xs rounded-DEFAULT px-gutter-sm py-gutter-xs text-left font-label text-label-sm transition-colors ${
                     chatChannel === 'pharma'
                       ? 'bg-primary text-on-primary'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  {activeOrder ? `Pharmacist · ${activeOrder.orderNumber}` : 'Pharmacist Chat'}
+                  <span className="w-full truncate">
+                    {activeOrder ? `Pharmacist · ${displayOrderNumber(activeOrder.orderNumber)}` : 'Pharmacist Chat'}
+                  </span>
+                  {activeOrder && <span className="w-full truncate font-body text-label-sm">{activeOrder.patientName}</span>}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setChatChannel('driver')}
-                  className={`min-h-[40px] rounded-DEFAULT font-label text-label-sm whitespace-nowrap transition-colors ${
+                  onClick={() => {
+                    const order =
+                      driverChatOrders.find((candidate) => candidate.id === activeOrder?.id) ??
+                      driverChatOrders[0];
+                    if (order) {
+                      setSelectedOrderId(order.id);
+                      setDriverInput('');
+                    }
+                    setChatChannel('driver');
+                  }}
+                  aria-label={activeOrder
+                    ? `Driver chat for order ${activeOrder.orderNumber}, ${activeOrder.patientName}`
+                    : 'Driver chat'}
+                  className={`flex min-h-[56px] min-w-0 flex-col items-start justify-center gap-gutter-xs rounded-DEFAULT px-gutter-sm py-gutter-xs text-left font-label text-label-sm transition-colors ${
                     chatChannel === 'driver'
                       ? 'bg-primary text-on-primary'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  {activeOrder ? `Driver · ${activeOrder.orderNumber}` : 'Driver Chat'}
+                  <span className="w-full truncate">
+                    {activeOrder ? `Driver · ${displayOrderNumber(activeOrder.orderNumber)}` : 'Driver Chat'}
+                  </span>
+                  {activeOrder && <span className="w-full truncate font-body text-label-sm">{activeOrder.patientName}</span>}
                 </button>
               </div>
 
@@ -689,7 +758,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                         {pharmaTarget?.kind === 'ping'
                           ? 'Live stock request · replies within 5 minutes'
                           : activeOrder
-                            ? `Order ${activeOrder.orderNumber} · ${activeOrder.patientName} · ${activeOrder.boticaName}`
+                            ? `Order ${displayOrderNumber(activeOrder.orderNumber)} · ${activeOrder.patientName} · ${activeOrder.boticaName}`
                             : 'Reseta pre-screening'}
                       </p>
                     </div>
@@ -751,6 +820,38 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                 </div>
               ) : (
                 <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+                  {driverChatOrders.length > 1 && (
+                    <div
+                      role="group"
+                      aria-label="Chats by delivery"
+                      className="flex gap-gutter-xs overflow-x-auto border-b border-outline-variant pb-gutter-sm"
+                    >
+                      {driverChatOrders.map((order) => (
+                        <button
+                          key={order.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedOrderId(order.id);
+                            setDriverInput('');
+                          }}
+                          aria-pressed={order.id === activeOrder?.id}
+                          aria-label={`Driver chat for order ${order.orderNumber}, ${order.patientName || 'patient'}`}
+                          className={`min-h-[44px] shrink-0 rounded-md border px-gutter-md text-left transition-colors ${
+                            order.id === activeOrder?.id
+                              ? 'border-primary bg-primary text-on-primary'
+                              : 'border-outline-variant bg-surface-container-low text-on-surface'
+                          }`}
+                        >
+                          <span className="block font-label text-label-sm">
+                            {displayOrderNumber(order.orderNumber)}
+                          </span>
+                          <span className="block max-w-40 truncate font-body text-label-sm">
+                            {order.patientName || 'Patient'}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm gap-gutter-sm">
                     <div className="min-w-0">
                       <h3 className="font-headline text-title-md text-on-surface truncate">
@@ -758,7 +859,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                       </h3>
                       <p className="font-body text-label-sm text-on-surface-variant truncate">
                         {activeOrder
-                          ? `Order ${activeOrder.orderNumber} · ${activeOrder.patientName}`
+                          ? `Active Delivery · Order ${displayOrderNumber(activeOrder.orderNumber)}`
                           : 'No active delivery'}
                       </p>
                     </div>
@@ -871,9 +972,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               </div>
               <button
                 type="button"
+                disabled={orderSubmitting}
                 onClick={() => setModalItem(null)}
                 aria-label="Close pre-order sheet"
-                className="w-11 h-11 rounded-md border border-outline-variant flex items-center justify-center shrink-0 hover:bg-surface-container-low"
+                className="w-11 h-11 rounded-md border border-outline-variant flex items-center justify-center shrink-0 hover:bg-surface-container-low disabled:opacity-60"
               >
                 <span className="material-symbols-outlined text-title-md">close</span>
               </button>
@@ -947,10 +1049,15 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             </div>
             <p className="font-body text-label-sm text-on-surface-variant">No payment is processed online — the pharmacy collects on delivery and verifies your reseta first.</p>
 
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <span className="font-label text-label-sm text-on-surface-variant">Quantity</span>
+            <div className="flex flex-col gap-gutter-sm">
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <span className="font-label text-label-sm text-on-surface-variant">Quantity</span>
+                <span className="font-body text-label-sm text-on-surface-variant">
+                  {modalItem.stockCount} available
+                </span>
+              </div>
               <div className="flex items-center gap-gutter-xs">
-                {[10, 15, 30].map((qty) => (
+                {quantityChoices.map((qty) => (
                   <button
                     key={qty}
                     type="button"
@@ -966,12 +1073,22 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                 ))}
               </div>
             </div>
+            {modalItem.stockCount === 0 && (
+              <p role="alert" className="rounded-md bg-error-container p-gutter-sm font-body text-label-sm text-on-error-container">
+                No stock is currently available for this item.
+              </p>
+            )}
+            {checkoutFailed && (
+              <p role="alert" className="rounded-md bg-error-container p-gutter-sm font-body text-label-sm text-on-error-container">
+                {error ?? 'The order could not be placed. Check stock availability and try again.'}
+              </p>
+            )}
 
             <div className="flex items-center justify-between border-t border-b border-outline-variant py-gutter-sm">
               <span className="font-body text-body-md text-on-surface-variant">
                 Estimated Total ({preorderQty} tabs{seniorDiscount ? ', -20% estimate' : ''})
               </span>
-              <span className="font-mono text-mono-md text-primary tabular-nums">
+              <span className="money-amount text-mono-md text-primary">
                 ₱
                 {(
                   (seniorDiscount ? modalItem.basePrice * 0.8 : modalItem.basePrice) * preorderQty
@@ -981,10 +1098,11 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
             <button
               type="button"
-              onClick={handleConfirmPreorder}
-              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change"
+              disabled={orderSubmitting || quantityChoices.length === 0}
+              onClick={() => void handleConfirmPreorder()}
+              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Confirm Pre-Order
+              {orderSubmitting ? 'Submitting order…' : 'Confirm Pre-Order'}
             </button>
           </div>
         </div>

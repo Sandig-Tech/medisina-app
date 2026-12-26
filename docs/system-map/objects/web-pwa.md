@@ -3,10 +3,10 @@ type: object
 cluster: runtime
 universe: live
 review: inspected
-reviewed-on: 2026-12-23
-revision: 0010-backend-store
+reviewed-on: 2026-12-26
+revision: 2026-12-26-driver-tabs-actions
 entity: apps/web/src
-implementation: Customer, pharmacist, and driver PWAs load and mutate business data through the Hono API after authenticated sign-in. No client seed, localStorage store, BroadcastChannel transport, or reset-data action remains. Live Supabase behavior is not verified against a provisioned project.
+implementation: Customer, pharmacist, and driver PWAs load and mutate business data through the Hono API after authenticated sign-in. A local authenticated customer session loaded successfully against the configured Supabase project; driver workflows and production deployment were not smoke-tested.
 ---
 
 # Web PWA
@@ -23,8 +23,9 @@ The customer, pharmacist, and driver interfaces are separate feature slices insi
 - `src/features/shared/SignedImage.tsx` resolves private image paths through the API.
 - `src/store/fixtures.ts` contains synthetic records only for unit tests. Production UI state and a new database start empty.
 - Customer and pharmacist stock searches call `GET /api/stock?q=...` after a debounce. The API scopes pharmacist results to the linked verified botica. Drivers do not request stock.
-- Driver active runs are selected independently from the shared queue and can be withdrawn with a reason before pickup. Customer order status and order chat follow the selected order; both still use server-backed order data.
-- Driver and customer order chats are separated by order. The driver can use quick replies and return from chat to the active run.
+- Drivers can select accepted runs without leaving the queue; Start Active Run opens that selected delivery in Active trip. Active trip and driver chat use compact order/patient tabs to switch among runs and their server-backed threads. Drivers can withdraw before pickup with a reason, and chat can return to the matching run. Customer Driver Chat shows order/patient tabs for assigned deliveries and loads the selected order's server-backed thread.
+- The customer order strip keeps the order/patient selector compact; status, medicine, and delivery PIN follow the selected order. Order references are shortened for display, while the full server value remains intact.
+- Driver PIN requests use delivery-specific wording, and the delivery view shows remaining PIN attempts before lockout. Complete Delivery remains the primary action and Ask customer for PIN remains a secondary action. Driver and customer order chats remain separated by order and use server-backed data.
 - The API is unavailable or not configured: lists stay empty and each role workspace shows an error with Retry. Offline mutations fail visibly and are not queued.
 - The app has no `localStorage` business-data persistence or `BroadcastChannel` sync. Tabs and devices see changes after refresh.
 - Customer, pharmacist, and driver role screens live in `src/features/{customer,pharmacist,driver}/`. Shared UI lives in `src/features/shared/`.

@@ -7,6 +7,7 @@ import {
   mapPing,
   mapReminder,
   mapStockItem,
+  displayOrderNumber,
   threadKey,
   threadQuery,
   timeAgo,
@@ -39,6 +40,14 @@ test('threadKey and threadQuery distinguish order channels from ping threads', (
 
   assert.equal(threadQuery(orderPharma), 'order_id=o1&channel=pharmacist_to_customer');
   assert.equal(threadQuery(ping), 'ping_id=p1&channel=pharmacist_to_customer');
+});
+
+test('displayOrderNumber compacts UUID references but preserves other order formats', () => {
+  assert.equal(
+    displayOrderNumber('#MDS-9BA9DAC0DA5349BA8B1960C20A377B74'),
+    '#MDS-9BA9DA'
+  );
+  assert.equal(displayOrderNumber('#MDS-TEST-001'), '#MDS-TEST-001');
 });
 
 test('mapStockItem derives low status across the reorder threshold with a freshness label', () => {
@@ -122,7 +131,7 @@ test('mapOrder maps statuses to rx views and hides the pickup PIN from riders', 
   assert.equal(mapOrder({ ...row, status: 'cancelled' as const }, { includePin: true }).rxStatus, 'rejected');
 });
 
-test('mapDriverQueue lists open tickets and the rider run, with route labels', () => {
+test('mapDriverQueue lists open tickets and multiple assigned runs with route details', () => {
   const open = {
     id: 'ord-open',
     order_number: '#MDS-4084',
@@ -147,18 +156,29 @@ test('mapDriverQueue lists open tickets and the rider run, with route labels', (
     driver_id: 'rider-1',
     status: 'dispatched' as const,
   };
+  const mineInTransit = {
+    ...mine,
+    id: 'ord-mine-2',
+    order_number: '#MDS-4086',
+    delivery_step: 3,
+  };
   const takenByOther = { ...open, id: 'ord-other', driver_id: 'rider-2', status: 'dispatched' as const };
 
-  const queue = mapDriverQueue([open, mine, takenByOther], 'rider-1');
+  const queue = mapDriverQueue([open, mine, mineInTransit, takenByOther], 'rider-1');
   assert.deepEqual(
     queue.map((t) => t.id),
-    ['ord-open', 'ord-mine']
+    ['ord-open', 'ord-mine', 'ord-mine-2']
   );
   assert.equal(queue[0].accepted, false);
-  assert.equal(queue[0].routeLabel, 'Sayre Highway Pharmacy → Purok 4, Valencia City');
+  assert.equal(queue[0].pickupName, 'Sayre Highway Pharmacy');
+  assert.equal(queue[0].pickupAddress, 'Sayre Hwy');
+  assert.equal(queue[0].dropoffAddress, 'Purok 4, Valencia City');
   assert.equal(queue[0].medSummary, 'Amoxicillin 500mg (21)');
   assert.equal(queue[1].accepted, true);
   assert.equal(queue[1].orderNumber, 'Order #MDS-4085');
+  assert.equal(queue[1].deliveryStep, 1);
+  assert.equal(queue[2].accepted, true);
+  assert.equal(queue[2].deliveryStep, 3);
 });
 
 test('mapPing, mapReminder and mapMessage build the labels panels show', () => {

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx --test src/store/mappers.test.ts src/features/pharmacist/pharmacist.test.ts"
+    "test": "node --import tsx --test src/store/mappers.test.ts src/features/driver/constants.test.ts src/features/pharmacist/pharmacist.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
