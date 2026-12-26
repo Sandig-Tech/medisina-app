@@ -156,7 +156,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                         <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
                           zoom_in
                         </span>
-                        <span>Tap to zoom</span>
+                        <span>Tap to expand</span>
                       </span>
                     </div>
                     <p className="font-label text-label-lg text-on-surface">{order.medSummary}</p>
@@ -182,7 +182,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                             setExpandedRejectOrderId(null);
                             onNotify('Reseta verified & ready for rider pickup.');
                           }}
-                          className="min-h-[48px] px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container transition-colors"
+                          className="min-h-[48px] px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90 transition-colors"
                         >
                           Log Pharmacist Verification
                         </button>
@@ -192,7 +192,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                           onClick={() =>
                             setExpandedRejectOrderId(isRejectExpanded ? null : order.id)
                           }
-                          className="min-h-[48px] px-gutter-sm rounded-md bg-error-container text-on-error-container font-label text-label-sm hover:opacity-90 transition-opacity"
+                          className="min-h-[48px] px-gutter-sm rounded-md bg-error-container text-on-error-container font-label text-label-sm hover:bg-error hover:text-on-error transition-colors"
                         >
                           Flag / Reject
                         </button>

@@ -203,7 +203,7 @@ export const QueueTab: React.FC<QueueTabProps> = ({
                       onActivate(ticket.id);
                       onToast(`${ticket.orderNumber} selected. Opening Active trip.`);
                     }}
-                    className="min-h-[48px] rounded-md bg-secondary px-gutter-sm font-label text-label-md text-on-secondary transition-opacity hover:opacity-95"
+                    className="min-h-[48px] rounded-md bg-secondary px-gutter-sm font-label text-label-md text-on-secondary transition-colors hover:bg-secondary/90"
                   >
                     Start Active Run
                   </button>

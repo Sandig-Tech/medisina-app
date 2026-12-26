@@ -11,10 +11,13 @@ import { HomePanel } from './HomePanel';
 import { ProfilePanel } from './ProfilePanel';
 import { BottomNavigation } from '../shared/BottomNavigation';
 import { uploadImage } from '../../lib/api';
+import { SignedImage } from '../shared/SignedImage';
+import { resolveDriverChatOrder } from './customerChat';
+import { checkoutBlockReason, CHECKOUT_BLOCK_MESSAGE } from './customerCheckout';
 
-type CustomerTab = 'home' | 'medicines' | 'reminders' | 'chats' | 'profile';
+type CustomerTab = 'home' | 'medicines' | 'orders' | 'chats' | 'profile';
 type ChatChannel = 'pharma' | 'driver';
-type ProfileSection = 'details' | 'orders';
+type ProfileSection = 'details' | 'orders' | 'reminders';
 
 export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const {
@@ -59,8 +62,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const [pharmaInput, setPharmaInput] = useState('');
   const [driverInput, setDriverInput] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [reminderMedName, setReminderMedName] = useState('');
-  const [reminderSchedule, setReminderSchedule] = useState('');
   const [checkoutDetails, setCheckoutDetails] = useState<CheckoutDetails>({
     patientName: customerProfile.name,
     caregiverName: customerProfile.caregiverName,
@@ -97,14 +98,18 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     () => resetaOrders.filter((order) => order.driverAssigned),
     [resetaOrders]
   );
+  const driverChatOrder = useMemo(
+    () => resolveDriverChatOrder(resetaOrders, selectedOrderId),
+    [resetaOrders, selectedOrderId]
+  );
 
   // If the customer is viewing Driver chat on an unassigned order and another
   // order has a rider assigned (e.g. just refreshed), switch to that order.
   useEffect(() => {
-    if (chatChannel === 'driver' && !activeOrder?.driverAssigned && driverChatOrders.length > 0) {
-      setSelectedOrderId(driverChatOrders[0].id);
+    if (chatChannel === 'driver' && driverChatOrder && selectedOrderId !== driverChatOrder.id) {
+      setSelectedOrderId(driverChatOrder.id);
     }
-  }, [chatChannel, activeOrder?.driverAssigned, driverChatOrders]);
+  }, [chatChannel, driverChatOrder, selectedOrderId]);
 
   // Two chat threads per order, plus one ad-hoc thread per stock ping — the
   // customer can talk to a botica before any order exists.
@@ -120,10 +125,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   }, [effectivePingId, activeOrder]);
   const driverTarget = useMemo<ThreadTarget | null>(
     () =>
-      activeOrder?.driverAssigned
-        ? { kind: 'order', orderId: activeOrder.id, channel: 'driver_to_customer' }
+      driverChatOrder
+        ? { kind: 'order', orderId: driverChatOrder.id, channel: 'driver_to_customer' }
         : null,
-    [activeOrder?.id, activeOrder?.driverAssigned]
+    [driverChatOrder]
   );
 
   const pharmaMessages = pharmaTarget ? (threads[threadKey(pharmaTarget)] ?? []) : [];
@@ -212,12 +217,15 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
   const handleConfirmPreorder = async () => {
     if (!modalItem || orderSubmitting) return;
-    if (!checkoutDetails.patientName.trim() || !checkoutDetails.phone.trim() || !checkoutDetails.dropoffAddress.trim()) {
-      showToast('Enter the recipient, phone number, and delivery address.');
-      return;
-    }
-    if (!quantityChoices.includes(preorderQty)) {
-      showToast('Choose a quantity that is currently in stock.');
+    const blockReason = checkoutBlockReason({
+      ...checkoutDetails,
+      quantity: preorderQty,
+      stockCount: modalItem.stockCount,
+      rxRequired: modalItem.rxRequired,
+      hasRxImage: resetaUploadPath !== null,
+    });
+    if (blockReason) {
+      showToast(CHECKOUT_BLOCK_MESSAGE[blockReason]);
       return;
     }
 
@@ -235,8 +243,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
       setModalItem(null);
       setSelectedOrderId(created.id);
       setResetaUploadPath(null);
-      setActiveTab('profile');
-      setProfileSection('orders');
+      setActiveTab('orders');
       showToast(`Order ${created.orderNumber} sent to the pharmacy.`);
     } finally {
       setOrderSubmitting(false);
@@ -267,7 +274,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const handleSendDriver = (e: React.FormEvent) => {
     e.preventDefault();
     if (!driverTarget) {
-      showToast('The rider chat opens once a delivery is active.');
+      showToast('The rider chat opens once a rider accepts your order.');
       return;
     }
     if (!driverInput.trim()) return;
@@ -416,10 +423,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               activeOrder={activeOrder}
               onSearchChange={setSearchQuery}
               onOpenMedicines={() => setActiveTab('medicines')}
-              onOpenOrders={() => {
-                setProfileSection('orders');
-                setActiveTab('profile');
-              }}
+              onOpenOrders={() => setActiveTab('orders')}
             />
           )}
 
@@ -542,8 +546,15 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                           </span>
                         </header>
 
-                        <div className="flex items-center justify-between gap-gutter-sm bg-surface-container-low rounded-DEFAULT p-gutter-sm">
-                          <div className="min-w-0">
+                        <div className="flex items-center gap-gutter-sm bg-surface-container-low rounded-DEFAULT p-gutter-sm">
+                          {item.photoUrl ? (
+                            <SignedImage
+                              path={item.photoUrl}
+                              alt={item.medName}
+                              className="size-12 shrink-0 rounded-DEFAULT object-cover"
+                            />
+                          ) : null}
+                          <div className="min-w-0 flex-1">
                             <p className="font-label text-label-lg text-on-surface truncate">
                               {item.medName}
                             </p>
@@ -569,7 +580,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                               type="button"
                               disabled={item.stockCount === 0}
                               onClick={() => handleOpenModal(item)}
-                              className="flex-1 inline-flex items-center justify-center min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
+                              className="flex-1 inline-flex items-center justify-center min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               {item.stockCount === 0 ? 'Out of stock' : 'Pre-Order with Reseta'}
                             </button>
@@ -591,106 +602,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                   })
                 )}
               </section>
-            </div>
-          )}
-
-          {/* TAB 2: OFFLINE PILL REMINDERS */}
-          {activeTab === 'reminders' && (
-            <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
-              <div className="bg-warning-container text-on-warning-container border border-outline-variant rounded-md p-gutter-md flex items-start gap-gutter-sm">
-                <span
-                  className="material-symbols-outlined text-title-md shrink-0"
-                  aria-hidden="true"
-                >
-                  health_and_safety
-                </span>
-                <p className="font-body text-body-md">
-                  Reminders are saved to your account, but they do not sound or notify you yet.
-                  Always{' '}
-                  <strong className="font-semibold">verify with your pharmacist</strong> before
-                  changing intervals.
-                </p>
-              </div>
-
-              <form
-                className="flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-md"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!reminderMedName.trim() || !reminderSchedule.trim()) return;
-                  addReminder({ medName: reminderMedName, schedule: reminderSchedule });
-                  setReminderMedName('');
-                  setReminderSchedule('');
-                  showToast('Reminder saved to your account. No alert is scheduled yet.');
-                }}
-              >
-                <h3 className="font-headline text-title-md text-on-surface">Add a reminder</h3>
-                <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
-                  Medicine name
-                  <input required value={reminderMedName} onChange={(event) => setReminderMedName(event.target.value)} placeholder="Enter the medicine on your prescription" className="min-h-[48px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface" />
-                </label>
-                <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
-                  Schedule from your prescription or pharmacist
-                  <input required value={reminderSchedule} onChange={(event) => setReminderSchedule(event.target.value)} placeholder="For example, daily at 8:00 PM" className="min-h-[48px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface" />
-                </label>
-                <button type="submit" className="min-h-[48px] rounded-md bg-primary font-label text-label-lg text-on-primary">Save reminder</button>
-              </form>
-
-              {reminders.map((rem) => {
-                const isTaken = rem.status === 'taken';
-                return (
-                  <article
-                    key={rem.id}
-                    className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md"
-                  >
-                    <header className="flex items-start justify-between gap-gutter-sm">
-                      <div>
-                        <h3 className="font-headline text-title-md text-on-surface">
-                          {rem.medName}
-                        </h3>
-                        <p className="font-body text-body-md text-on-surface-variant">
-                          {rem.schedule}
-                        </p>
-                      </div>
-                      <span
-                        className={`font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-DEFAULT tabular-nums whitespace-nowrap shrink-0 ${
-                          isTaken
-                            ? 'bg-success-container text-on-success-container'
-                            : 'bg-surface-container text-on-surface'
-                        }`}
-                      >
-                        {rem.statusBadge}
-                      </span>
-                    </header>
-
-                    <p className="font-body text-label-sm text-secondary">{rem.verifiedBy}</p>
-
-                    {!isTaken && (
-                      <footer className="grid grid-cols-2 gap-gutter-sm">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void markReminderTaken(rem.id);
-                            showToast('Dose recorded. No alarm is scheduled.');
-                          }}
-                          className="min-h-[48px] px-gutter-md rounded-md bg-secondary text-on-secondary font-label text-label-lg hover:opacity-95 transition-opacity whitespace-nowrap"
-                        >
-                          Mark Taken
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void snoozeReminder(rem.id);
-                            showToast('Reminder snoozed for 15 minutes.');
-                          }}
-                          className="min-h-[48px] px-gutter-md rounded-md bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-lg hover:bg-surface-container-low transition-colors whitespace-nowrap"
-                        >
-                          {rem.status === 'snoozed' ? 'Snoozed 15m' : 'Snooze 15m'}
-                        </button>
-                      </footer>
-                    )}
-                  </article>
-                );
-              })}
             </div>
           )}
 
@@ -718,9 +629,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                 <button
                   type="button"
                   onClick={() => {
-                    const order =
-                      driverChatOrders.find((candidate) => candidate.id === activeOrder?.id) ??
-                      driverChatOrders[0];
+                    const order = resolveDriverChatOrder(resetaOrders, selectedOrderId);
                     if (order) {
                       setSelectedOrderId(order.id);
                       setDriverInput('');
@@ -738,9 +647,9 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                   }`}
                 >
                   <span className="w-full truncate">
-                    {activeOrder ? `Driver · ${displayOrderNumber(activeOrder.orderNumber)}` : 'Driver Chat'}
+                  {driverChatOrder ? `Rider · ${displayOrderNumber(driverChatOrder.orderNumber)}` : 'Rider Chat'}
                   </span>
-                  {activeOrder && <span className="w-full truncate font-body text-label-sm">{activeOrder.patientName}</span>}
+                  {driverChatOrder && <span className="w-full truncate font-body text-label-sm">{driverChatOrder.patientName}</span>}
                 </button>
               </div>
 
@@ -888,22 +797,29 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                         Rider Chat
                       </h3>
                       <p className="font-body text-label-sm text-on-surface-variant truncate">
-                        {activeOrder
-                          ? `Active Delivery · Order ${displayOrderNumber(activeOrder.orderNumber)}`
-                          : 'No active delivery'}
+                        {driverChatOrder
+                          ? `Order ${displayOrderNumber(driverChatOrder.orderNumber)}`
+                          : 'Rider chat opens once a rider accepts your order.'}
                       </p>
                     </div>
-                    <span className="font-mono text-mono-sm bg-success-container text-on-success-container px-gutter-sm py-gutter-xs rounded-DEFAULT whitespace-nowrap shrink-0">
-                      {driverChatStatus}
-                    </span>
+                    {driverChatOrder && <span className="font-mono text-mono-sm bg-success-container text-on-success-container px-gutter-sm py-gutter-xs rounded-DEFAULT whitespace-nowrap shrink-0">
+                      {driverChatOrder.deliveryStep === 4 ? 'Delivered' : driverChatOrder.deliveryStep === 3 ? 'In Transit' : driverChatOrder.deliveryStep === 2 ? 'Picked Up' : 'Rider Assigned'}
+                    </span>}
                   </div>
+
+                  {driverChatOrder?.deliveryStep !== 4 && driverChatOrder?.pickupPin && (
+                    <div role="note" aria-label="Private delivery PIN" className="flex items-center justify-between gap-gutter-sm rounded-md bg-primary-container px-gutter-md py-gutter-sm text-on-primary-container">
+                      <span className="font-label text-label-sm">Show this PIN to your rider at handoff</span>
+                      <strong className="font-mono text-mono-md tracking-[0.3em] text-primary tabular-nums">{driverChatOrder.pickupPin}</strong>
+                    </div>
+                  )}
 
                   <div className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
                     {driverMessages.length === 0 && (
                       <p className="font-body text-label-sm text-on-surface-variant">
                         {driverTarget
                           ? 'No messages yet.'
-                          : 'The rider chat opens once a delivery is active.'}
+                          : 'The rider chat opens once a rider accepts your order.'}
                       </p>
                     )}
                     {driverMessages.map((msg) => {
@@ -953,14 +869,23 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             </div>
           )}
 
-          {activeTab === 'profile' && (
+          {(activeTab === 'profile' || activeTab === 'orders') && (
             <ProfilePanel
               profile={customerProfile}
               orders={resetaOrders}
-              initialSection={profileSection}
-              onSectionChange={setProfileSection}
+              initialSection={activeTab === 'orders' ? 'orders' : profileSection}
+              onSectionChange={(section) => {
+                setProfileSection(section);
+                // Leaving the Orders section moves with it to its own tab.
+                if (section !== 'orders') setActiveTab('profile');
+              }}
               onSave={updateCustomerProfile}
               onLogout={onLogout}
+              reminders={reminders}
+              onAddReminder={addReminder}
+              onMarkReminderTaken={markReminderTaken}
+              onSnoozeReminder={snoozeReminder}
+              onToast={showToast}
             />
           )}
         </div>
@@ -972,7 +897,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
         items={[
           { id: 'home', label: 'Home', icon: 'home' },
           { id: 'medicines', label: 'Medicines', icon: 'medication' },
-          { id: 'reminders', label: 'Reminders', icon: 'notifications' },
+          { id: 'orders', label: 'Orders', icon: 'receipt_long' },
           { id: 'chats', label: 'Chats', icon: 'chat' },
           { id: 'profile', label: 'Profile', icon: 'person' },
         ]}
@@ -1024,12 +949,15 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     {resetaFilename}
                   </p>
                   <p className="font-body text-label-sm text-on-surface-variant">
-                    The photo is uploaded to the pharmacy's private storage for verification.
-                    Pharmacy staff must verify the original prescription and discount eligibility.
+                    {modalItem.rxRequired
+                      ? 'Required for this medicine. The photo goes to the pharmacy’s private storage for verification before your order can be placed.'
+                      : 'The photo is uploaded to the pharmacy\'s private storage for verification. Pharmacy staff must verify the original prescription and discount eligibility.'}
                   </p>
                 </div>
               </div>
-              <span className="font-label text-label-sm text-secondary shrink-0">Private upload</span>
+              <span className={`font-label text-label-sm shrink-0 ${modalItem.rxRequired && !resetaUploadPath ? 'text-error' : 'text-secondary'}`}>
+                {modalItem.rxRequired ? (resetaUploadPath ? 'Photo added' : 'Photo required') : 'Private upload'}
+              </span>
               <input
                 type="file"
                 accept="image/*"
@@ -1086,7 +1014,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                   {modalItem.stockCount} available
                 </span>
               </div>
-              <div className="flex items-center gap-gutter-xs">
+              <div className="flex items-center gap-gutter-xs flex-wrap">
                 {quantityChoices.map((qty) => (
                   <button
                     key={qty}
@@ -1101,11 +1029,37 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     {qty} tabs
                   </button>
                 ))}
+                <label className="flex items-center gap-gutter-xs font-label text-label-sm text-on-surface-variant">
+                  Other
+                  <input
+                    type="number"
+                    min={1}
+                    max={modalItem.stockCount}
+                    inputMode="numeric"
+                    value={quantityChoices.includes(preorderQty) ? '' : preorderQty || ''}
+                    placeholder={`${Math.min(1, modalItem.stockCount)}–${modalItem.stockCount}`}
+                    onChange={(event) => {
+                      const parsed = Number(event.target.value);
+                      setPreorderQty(Number.isFinite(parsed) ? parsed : 0);
+                    }}
+                    className="w-20 min-h-[36px] rounded-DEFAULT border border-outline-variant bg-surface-container-low px-gutter-sm font-mono text-mono-sm tabular-nums"
+                  />
+                </label>
               </div>
+              {preorderQty < 1 || preorderQty > modalItem.stockCount ? (
+                <p role="alert" className="font-body text-label-sm text-error">
+                  Enter a quantity between 1 and {modalItem.stockCount}.
+                </p>
+              ) : null}
             </div>
             {modalItem.stockCount === 0 && (
               <p role="alert" className="rounded-md bg-error-container p-gutter-sm font-body text-label-sm text-on-error-container">
                 No stock is currently available for this item.
+              </p>
+            )}
+            {modalItem.rxRequired && !resetaUploadPath && (
+              <p role="alert" className="rounded-md bg-error-container p-gutter-sm font-body text-label-sm text-on-error-container">
+                A prescription photo is required for this medicine. Add it above to continue.
               </p>
             )}
             {checkoutFailed && (
@@ -1128,9 +1082,15 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
             <button
               type="button"
-              disabled={orderSubmitting || quantityChoices.length === 0}
+              disabled={
+                orderSubmitting ||
+                modalItem.stockCount === 0 ||
+                preorderQty < 1 ||
+                preorderQty > modalItem.stockCount ||
+                (modalItem.rxRequired && !resetaUploadPath)
+              }
               onClick={() => void handleConfirmPreorder()}
-              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-state-change ease-state-change disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change disabled:cursor-not-allowed disabled:opacity-60"
             >
               {orderSubmitting ? 'Submitting order…' : 'Confirm Pre-Order'}
             </button>

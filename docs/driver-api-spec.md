@@ -1,6 +1,6 @@
 # Medisina driver REST API specification
 
-This reference describes the driver workflow and its customer confirmation endpoint implemented in `apps/api`. It documents the current `/api` routes, not a proposed `/api/v1` contract. The server source and shared Zod schemas remain authoritative.
+This reference describes the driver workflow implemented in `apps/api`, including the legacy customer-confirmation endpoints that no web client calls. It documents the current `/api` routes, not a proposed `/api/v1` contract. The server source and shared Zod schemas remain authoritative.
 
 ## Implementation status
 
@@ -10,9 +10,9 @@ This reference describes the driver workflow and its customer confirmation endpo
 | `POST` | `/api/orders/{order_id}/accept` | Claim an available order (sets `dispatched`, `delivery_step: 1`) |
 | `POST` | `/api/orders/{order_id}/decline` | Pass on an open queue ticket (records the driver in `declined_driver_ids`) |
 | `POST` | `/api/orders/{order_id}/withdraw` | Release the driver's assigned run before pickup and retain the reason |
-| `POST` | `/api/orders/{order_id}/request-confirmation` | Ask the customer who owns an in-transit order to confirm receipt in the app |
+| `POST` | `/api/orders/{order_id}/request-confirmation` | Legacy: ask the customer who owns an in-transit order to confirm receipt in the app (no client calls this; kept for compatibility) |
 | `POST` | `/api/orders/{order_id}/step` | Advance an assigned delivery to the next step (`2`, `3`, or `4`) |
-| `POST` | `/api/orders/{order_id}/confirm` | Customer-only app confirmation for the customer's own order |
+| `POST` | `/api/orders/{order_id}/confirm` | Legacy: customer-only app confirmation for the customer's own order (no client calls this; kept for compatibility) |
 | `GET` | `/api/messages` | Read an order's driver chat |
 | `POST` | `/api/messages` | Send a message to an order's driver chat |
 
@@ -23,10 +23,9 @@ There is no separate driver queue, profile, or location endpoint: the queue and 
 Recent driver interface updates reuse the routes and payloads documented here; they do not add or change API endpoints.
 
 - `GET /api/orders` supplies both available tickets and the driver's assigned runs. The queue can filter available and active runs. When multiple runs are assigned, the Active trip and Chats views let the driver select an order and show compact order references; the full IDs remain unchanged. **Start Active Run** selects that order and opens Active trip locally; selecting a run does not write to the API.
-- Each chat tab is scoped to one assigned order. Selecting a chat loads that order's existing `driver_to_customer` thread. The delivery-confirmation request writes a nudge to that same thread.
+- Each chat tab is scoped to one assigned order. Selecting a chat loads that order's existing `driver_to_customer` thread. The **Ask customer to have pickup PIN ready** button posts a preset message built by `buildPinRequestMessage` to that same thread; it is a normal chat message with a 30-second per-order cooldown (`PIN_REQUEST_COOLDOWN_SECONDS` in `apps/web/src/features/driver/constants.ts`).
 - Before pickup, the Active trip view provides an icon-only withdrawal control that opens the reason flow for `POST /api/orders/{order_id}/withdraw`.
-- At delivery step 3, the driver can request customer app confirmation. While that request is active, the driver fetches only `GET /api/orders` every 10 seconds. Polling stops when the request expires or the order is completed, and is cleaned up when the workspace closes. The customer sees the request after opening or refreshing the app; no push or Realtime message is sent.
-- The customer can confirm receipt in the app, or the driver can submit the customer's PIN through `POST /api/orders/{order_id}/step` with `step: 4`. Both methods set step 4 and `delivered`; `confirmation_method` records `app` or `pin`. The displayed PIN-attempt count and local lockout are client-side feedback, not authoritative; the server's persisted lockout remains authoritative.
+- Delivery completes only with the customer's PIN. The driver submits it through `POST /api/orders/{order_id}/step` with `step: 4`. The web client sends no app-confirmation requests and runs no confirmation-driven order polling; ordinary order and thread refreshes remain for data freshness. The customer sees the PIN on the active-order card and in the Rider Chat header as a client-side display only, never as a chat message. The displayed PIN-attempt count and local lockout are client-side feedback, not authoritative; the server's persisted lockout remains authoritative. The legacy `request-confirmation` and `confirm` routes below still exist for compatibility, but no shipped client calls them.
 
 ## Conventions
 
@@ -50,9 +49,9 @@ Registration does not grant the `driver` role. The sign-up flow stores a driver 
 | `1` | `pending_verification` → `verified` → `dispatched` | Initial step: awaiting pharmacist review, then in the open queue; accepting keeps step `1` and sets `dispatched` (claimed) |
 | `2` | `dispatched` | Driver picked the order up at the botica |
 | `3` | `dispatched` | Driver is in transit to the drop-off |
-| `4` | `delivered` | Customer confirmed receipt in app or driver verified the customer's 4-digit PIN |
+| `4` | `delivered` | Driver verified the customer's 4-digit PIN |
 
-The API allows one step per request: `POST /orders/{order_id}/step` accepts only the next step (`2`, `3`, or `4`), and only for an order in `dispatched` status that the caller owns. A driver must accept an order before advancing it. Step 4 can also be completed by the order owner through `POST /orders/{order_id}/confirm` after the driver has requested confirmation. Conditional updates prevent both methods completing the same order.
+The API allows one step per request: `POST /orders/{order_id}/step` accepts only the next step (`2`, `3`, or `4`), and only for an order in `dispatched` status that the caller owns. A driver must accept an order before advancing it. The legacy route `POST /orders/{order_id}/confirm` can also complete step 4 for the order owner after the driver requested confirmation, but no shipped client calls it. Conditional updates prevent both methods completing the same order.
 
 ## List available and assigned orders
 
@@ -147,7 +146,9 @@ Request body:
 
 `reason` is required, trimmed, and limited to 300 characters. The authenticated driver can withdraw only their own `dispatched` run while `delivery_step` is 1 (before pickup). The atomic database operation returns the order to `verified`, clears its driver assignment, hides it from the withdrawing driver's queue, and stores the reason in `driver_run_withdrawals`. It returns `{ "order": <order row> }` on success, or `409 WITHDRAW_NOT_ALLOWED` when the run has already been picked up, completed, reassigned, or otherwise changed state. The response omits PIN fields.
 
-## Request customer app confirmation
+## Request customer app confirmation (legacy)
+
+> Legacy — no client calls this endpoint; it is kept for compatibility. The web client requests no app confirmation and does not poll for one.
 
 ```http
 POST /api/orders/{order_id}/request-confirmation
@@ -158,7 +159,9 @@ The request has no body. Only the assigned driver can request confirmation, and 
 
 The customer sees the request after opening or refreshing the app; push and Realtime delivery are not implemented. The driver polls `GET /api/orders` every 10 seconds while the request is pending and stops polling after expiry, completion, or workspace close.
 
-## Confirm delivery in the customer app
+## Confirm delivery in the customer app (legacy)
+
+> Legacy — no client calls this endpoint; it is kept for compatibility. Delivery completes only through the driver's PIN submission to `POST /api/orders/{order_id}/step`.
 
 ```http
 POST /api/orders/{order_id}/confirm
@@ -272,4 +275,4 @@ Not every endpoint returns every error. Each response body follows the common `{
 - [`supabase/migrations/0004_requested_role.sql`](../supabase/migrations/0004_requested_role.sql)
 - [`supabase/migrations/0005_backend_storage.sql`](../supabase/migrations/0005_backend_storage.sql) (checkout fields, `declined_driver_ids`, chat `ping_id`)
 - [`supabase/migrations/0006_driver_run_withdrawals.sql`](../supabase/migrations/0006_driver_run_withdrawals.sql) (withdrawal history and atomic accept/withdraw)
-- [`supabase/migrations/0008_delivery_confirmation.sql`](../supabase/migrations/0008_delivery_confirmation.sql) (two-method confirmation and audited manual stuck-run release)
+- [`supabase/migrations/0008_delivery_confirmation.sql`](../supabase/migrations/0008_delivery_confirmation.sql) (legacy two-method confirmation schema and audited manual stuck-run release; kept for compatibility)

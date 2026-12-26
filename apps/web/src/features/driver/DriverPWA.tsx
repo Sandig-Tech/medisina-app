@@ -12,7 +12,7 @@ import { QueueTab } from './QueueTab';
 import { DriverProfilePanel } from './DriverProfilePanel';
 import { WithdrawRunModal } from './WithdrawRunModal';
 import { BottomNavigation } from '../shared/BottomNavigation';
-import { deliveryConfirmationState } from '../../store/deliveryConfirmation';
+import { buildPinRequestMessage, PIN_REQUEST_COOLDOWN_SECONDS } from './constants';
 
 const MAX_DELIVERY_PIN_ATTEMPTS = 5;
 const DELIVERY_PIN_LOCKOUT_MS = 30_000;
@@ -32,8 +32,6 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     threads,
     advanceDeliveryStep,
     confirmDelivery,
-    requestCustomerConfirmation,
-    refreshDriverOrders,
     acceptQueueTicket,
     declineQueueTicket,
     withdrawActiveRun,
@@ -53,9 +51,8 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const [pinAttemptsByOrder, setPinAttemptsByOrder] = useState<
     Record<string, DeliveryPinAttempt>
   >({});
-  const [requestingConfirmationOrderId, setRequestingConfirmationOrderId] = useState<string | null>(null);
+  const [pinRequestLockedUntilByOrder, setPinRequestLockedUntilByOrder] = useState<Record<string, number>>({});
   const [now, setNow] = useState(() => Date.now());
-  const previousPendingConfirmationIds = React.useRef<Set<string>>(new Set());
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -98,51 +95,13 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   );
   const driverMessages = chatTarget ? (threads[threadKey(chatTarget)] ?? []) : [];
 
-  const pendingConfirmationOrder = useMemo(
-    () => resetaOrders.find((order) =>
-      order.driverAssigned &&
-      order.deliveryStep === 3 &&
-      deliveryConfirmationState(order.confirmationRequestedAt, order.confirmedAt, now) === 'pending'
-    ),
-    [resetaOrders, now]
-  );
-
-  useEffect(() => {
-    if (!pendingConfirmationOrder) return;
-    const intervalId = window.setInterval(() => void refreshDriverOrders(), 10_000);
-    return () => window.clearInterval(intervalId);
-  }, [pendingConfirmationOrder?.id, refreshDriverOrders]);
-
-  useEffect(() => {
-    const currentIds = new Set(resetaOrders
-      .filter((order) =>
-        order.driverAssigned &&
-        order.deliveryStep === 3 &&
-        deliveryConfirmationState(order.confirmationRequestedAt, order.confirmedAt) === 'pending'
-      )
-      .map((order) => order.id));
-    for (const previousId of previousPendingConfirmationIds.current) {
-      if (currentIds.has(previousId)) continue;
-      const completed = resetaOrders.find((order) =>
-        order.id === previousId && order.deliveryStep === 4 && order.confirmationMethod === 'app'
-      );
-      if (completed) {
-        const message = `${completed.orderNumber} confirmed by customer`;
-        setToastMsg(message);
-        window.setTimeout(() => setToastMsg((previous) => previous === message ? null : previous), 2600);
-      }
-    }
-    previousPendingConfirmationIds.current = currentIds;
-  }, [resetaOrders]);
-
   useEffect(() => {
     if (activeTab === 'chat' && chatTarget) void loadThread(chatTarget);
   }, [activeTab, chatTarget, loadThread]);
 
   useEffect(() => {
-    if (
-      !Object.values(pinAttemptsByOrder).some((attempt) => attempt.lockedUntil !== null)
-    ) {
+    if (!Object.values(pinAttemptsByOrder).some((attempt) => attempt.lockedUntil !== null)
+      && !Object.values(pinRequestLockedUntilByOrder).some((lockedUntil) => lockedUntil > Date.now())) {
       return;
     }
 
@@ -160,10 +119,21 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
         });
         return changed ? next : previous;
       });
+      setPinRequestLockedUntilByOrder((previous) => {
+        let changed = false;
+        const next = { ...previous };
+        Object.entries(previous).forEach(([orderId, lockedUntil]) => {
+          if (lockedUntil <= currentTime) {
+            delete next[orderId];
+            changed = true;
+          }
+        });
+        return changed ? next : previous;
+      });
     }, 1000);
 
     return () => window.clearInterval(intervalId);
-  }, [pinAttemptsByOrder]);
+  }, [pinAttemptsByOrder, pinRequestLockedUntilByOrder]);
 
   const activePinAttempt = activeOrder
     ? pinAttemptsByOrder[activeOrder.id] ?? { attempts: 0, lockedUntil: null }
@@ -176,6 +146,11 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const isPinLocked = lockedUntil !== null && now < lockedUntil;
   const remainingLockSeconds =
     isPinLocked && lockedUntil !== null ? Math.ceil((lockedUntil - now) / 1000) : 0;
+  const pinRequestLockedUntil = activeOrder ? pinRequestLockedUntilByOrder[activeOrder.id] ?? null : null;
+  const isPinRequestLocked = pinRequestLockedUntil !== null && now < pinRequestLockedUntil;
+  const pinRequestRemainingSeconds = isPinRequestLocked && pinRequestLockedUntil !== null
+    ? Math.ceil((pinRequestLockedUntil - now) / 1000)
+    : 0;
   useEffect(() => {
     setDeliveryPin('');
     setPinError(null);
@@ -264,12 +239,16 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     });
   };
 
-  const handleRequestCustomerConfirmation = async () => {
-    if (!activeOrder || activeOrder.deliveryStep !== 3 || requestingConfirmationOrderId) return;
-    setRequestingConfirmationOrderId(activeOrder.id);
-    const requested = await requestCustomerConfirmation(activeOrder.id);
-    setRequestingConfirmationOrderId(null);
-    if (requested) showToast('Customer asked to confirm delivery in the app.');
+  const handleAskCustomerForPin = () => {
+    if (!activeOrder || activeOrder.deliveryStep !== 3 || isPinRequestLocked) return;
+    const target: ThreadTarget = { kind: 'order', orderId: activeOrder.id, channel: 'driver_to_customer' };
+    void sendThreadMessage(target, buildPinRequestMessage(driverName, activeOrder.orderNumber));
+    setPinRequestLockedUntilByOrder((previous) => ({
+      ...previous,
+      [activeOrder.id]: Date.now() + PIN_REQUEST_COOLDOWN_SECONDS * 1000,
+    }));
+    setNow(Date.now());
+    showToast('Pickup PIN reminder sent to customer.');
   };
 
   const handleSendChat = (event: React.FormEvent) => {
@@ -335,17 +314,15 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                 isPinLocked={isPinLocked}
                 pinError={pinError}
                 remainingLockSeconds={remainingLockSeconds}
-                confirmationPending={Boolean(
-                  deliveryConfirmationState(activeOrder.confirmationRequestedAt, activeOrder.confirmedAt, now) === 'pending'
-                )}
-                requestingConfirmation={requestingConfirmationOrderId === activeOrder.id}
+                isPinRequestLocked={isPinRequestLocked}
+                pinRequestRemainingSeconds={pinRequestRemainingSeconds}
                 remainingPinAttempts={remainingPinAttempts}
                 onDeliveryPinChange={(value) => {
                   setDeliveryPin(value);
                   setPinError(null);
                 }}
                 onConfirmDelivery={handleConfirmDelivery}
-                onRequestCustomerConfirmation={handleRequestCustomerConfirmation}
+                onAskCustomerForPin={handleAskCustomerForPin}
                 onAdvanceStep={handleAdvanceStep}
                 onOpenChat={() => {
                   if (activeOrder) setSelectedChatOrderId(activeOrder.id);

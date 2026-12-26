@@ -12,7 +12,7 @@ Medisina is a healthcare-access PWA for patients, independent pharmacies (*botic
 | What is the target system shape and why? | [`docs/architecture.md`](./docs/architecture.md) and [`docs/adr/`](./docs/adr/) |
 | How do I run or change the app? | [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md) and [`docs/workflows/add-a-feature.md`](./docs/workflows/add-a-feature.md) |
 | What do domain terms mean? | [`docs/glossary.md`](./docs/glossary.md) |
-| How do sign-in, roles, role requests, API ownership rules, logging, the single-store rule, and delivery confirmation work, and why? | [`docs/adr/0005`](./docs/adr/0005-supabase-auth-server-decides-role.md) to [`0010`](./docs/adr/0010-api-single-store.md), [`ADR-0013`](./docs/adr/0013-two-method-delivery-confirmation.md), and the [sign-in card](./docs/system-map/processes/sign-in-and-role.md) |
+| How do sign-in, roles, role requests, API ownership rules, logging, the single-store rule, and delivery confirmation work, and why? | [`docs/adr/0005`](./docs/adr/0005-supabase-auth-server-decides-role.md) to [`0010`](./docs/adr/0010-api-single-store.md), [`ADR-0014`](./docs/adr/0014-pin-only-delivery-confirmation.md) (supersedes [`ADR-0013`](./docs/adr/0013-two-method-delivery-confirmation.md)), and the [sign-in card](./docs/system-map/processes/sign-in-and-role.md) |
 | How do I run the authenticated cross-role walkthrough? | [`docs/sandbox-demo.md`](./docs/sandbox-demo.md) and [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md). |
 
 ## Context loading

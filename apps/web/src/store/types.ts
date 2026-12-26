@@ -207,14 +207,8 @@ export interface MedisinaContextValue extends MedisinaState {
   advanceDeliveryStep: () => Promise<boolean>;
   /** Step 4: verifies the delivery PIN. false = wrong PIN or API failure. */
   confirmDelivery: (orderId: string, pin: string) => Promise<boolean>;
-  /** Driver asks the customer to confirm an in-transit order in the app. */
-  requestCustomerConfirmation: (orderId: string) => Promise<boolean>;
-  /** Customer confirms receipt of their own in-transit order. */
-  confirmDeliveryByCustomer: (orderId: string) => Promise<boolean>;
   /** Fetches only the signed-in user's order list without showing the full-page loader. */
   refreshOrders: () => Promise<void>;
-  /** Fetches only the driver's order list for pending delivery confirmation polling. */
-  refreshDriverOrders: () => Promise<void>;
   /** Claims a queue ticket (race-safe server-side). false = already taken. */
   acceptQueueTicket: (ticketId: string) => Promise<boolean>;
   declineQueueTicket: (ticketId: string) => Promise<boolean>;

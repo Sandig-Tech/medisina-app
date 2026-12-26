@@ -55,7 +55,7 @@ Use a blank development database and accounts registered through the app. Do not
 4. Sign in as the pharmacist. Publish an item with a real medicine name, quantity, and unit price. Use the returned shelf code as evidence that the API saved it.
 5. Sign in as the customer. Search for that generic or brand name. Confirm the result shows the published price and pharmacy.
 6. Place an order. Sign back in as the pharmacist and verify it.
-7. Sign in as the driver. Confirm the verified order appears in the queue, accept it, and advance through the delivery steps. At step 3, request customer app confirmation and verify the customer's account can confirm receipt. Repeat with a separate order and complete it using the PIN shown to the customer.
+7. Sign in as the driver. Confirm the verified order appears in the queue, accept it, and advance through the delivery steps. At step 3, use **Ask customer to have pickup PIN ready** and verify the preset message lands in the order's driver chat. Complete the delivery with the PIN shown to the customer, and verify the order is delivered with completion method `pin`. Repeat with a separate order if desired; there is no in-app confirmation step.
 8. Match each browser action to its API request ID. `LOG_LEVEL=verbose` logs the route, role, status, and request ID without logging the search term.
 
 Pharmacist and driver role requests stay pending until staff approve them ([ADR-0006](../adr/0006-role-requests-approved-by-staff.md)). Verify all pharmacy credentials outside the app before linking the account.

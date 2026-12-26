@@ -2,13 +2,15 @@
 
 ## Normal handoff
 
-At delivery step 3, a driver can ask the customer to confirm receipt in the app. That request expires after 15 minutes. The customer must be signed in as the order owner and must confirm only after the medicine is physically handed over. The driver can instead enter the four-digit PIN the customer sees in the app. Both successful methods complete the order; the driver never receives the stored PIN.
+Delivery completes only when the driver submits the customer's four-digit PIN through `POST /orders/:id/step` with `step: 4`. The customer sees the PIN on the active-order card and in the Rider Chat header while a driver is assigned; it is a client-side display and is never posted as a chat message. The driver never receives the stored PIN.
 
-The app confirmation appears when the customer opens or refreshes the app. There is no SMS, push notification, or Realtime delivery. The API writes a message to the order's driver chat as a nudge. If the request expires, the driver can request again.
+At delivery step 3, the driver can use **Ask customer to have pickup PIN ready** in the Active trip view. It sends a preset chat message to the order's `driver_to_customer` thread asking the customer to have the PIN ready at handoff, with a 30-second per-order cooldown. The message is an ordinary chat message: there is no SMS, push notification, or Realtime delivery, so the customer sees it when the thread loads.
 
-## Neither confirmation method is available
+The two-method app-confirmation flow from [ADR-0013](../adr/0013-two-method-delivery-confirmation.md) is superseded by [ADR-0014](../adr/0014-pin-only-delivery-confirmation.md). The server routes `POST /orders/:id/request-confirmation` and `POST /orders/:id/confirm` and the confirmation columns from migration `0008` remain as legacy compatibility surface; no shipped client calls them.
 
-Leave the order dispatched at step 3. Do not mark it delivered, use another customer's code, or bypass confirmation. Contact the customer and botica through the approved support channel. If the customer confirms possession outside the app but cannot use the app or provide the PIN, escalate for an authorized staff decision; the current completion methods cannot verify that handoff.
+## The PIN is unavailable
+
+Leave the order dispatched at step 3. Do not mark it delivered, use another customer's code, or bypass confirmation. Contact the customer and botica through the approved support channel. If the customer confirms possession but cannot provide the PIN, escalate for an authorized staff decision; the current completion method cannot verify that handoff.
 
 ## Release a stuck run back to the queue
 

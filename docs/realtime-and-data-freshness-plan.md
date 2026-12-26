@@ -8,14 +8,14 @@ Keep the database and API authoritative while making chat and role workspaces up
 
 - `apps/web/src/store/medisinaStore.tsx` keeps API results in memory. It does not persist business records to `localStorage` or IndexedDB.
 - `apps/web/src/lib/supabase.ts` uses Supabase's default browser auth storage for the session token. That is separate from business-data caching and should be part of the privacy review.
-- The app has no Realtime subscription. `loadThread()` fetches messages when a conversation opens. The driver polls `GET /orders` every 10 seconds only while an app-confirmation request is pending; local PIN-lock countdowns also update in the UI.
+- The app has no Realtime subscription. `loadThread()` fetches messages when a conversation opens. The web client runs no confirmation-driven `GET /orders` polling (removed with the app-confirmation UI, [ADR-0014](./adr/0014-pin-only-delivery-confirmation.md)); the customer workspace refreshes orders and the open thread every 10 seconds while the Chats tab is open or a delivery is active, and local PIN-lock countdowns also update in the UI.
 - Opening an order thread performs authentication and profile reads, an ownership lookup, and a message query. A ping thread also performs authentication and profile reads, a ping ownership lookup, and a message query. Reopening a thread repeats those reads, but the current client does not repeat them in a background poll.
 - `GET /messages` returns the newest 200 messages, oldest first, with `oldest_reached` telling the client whether older history exists. A cursor for older pages is still open.
 - `POST /messages` persists through the API and updates the sender's in-memory list. The other participant receives no event until they reopen the thread or otherwise reload it.
 - `POST /orders` reserves stock through the `create_order_with_stock` database function (migration `0007`): the shelf row is locked, availability re-checked, and the order inserted with the decrement in one transaction. Rejecting an order releases the reservation through `reject_order_with_restock` in the same transaction as the status change.
 - Stock publication runs through the `publish_stock` database function (migration `0007`), so catalog and inventory writes commit together under an advisory lock on the medicine name. Quantity steppers send a `stock_delta` that the server applies with `adjust_stock_count`; absolute client counts are no longer part of the contract.
 - The API sets `Cache-Control: private, no-store` on every response except `/health`.
-- The `messages.ts` comment says clients poll, but the current client has no network polling loop.
+- The `messages.ts` comment says clients poll. The only current polling loops are the customer workspace's 10-second refreshes of orders and the open thread; there is no driver or background message poll.
 
 ## Recommended design
 

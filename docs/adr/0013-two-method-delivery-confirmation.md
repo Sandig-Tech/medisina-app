@@ -1,6 +1,6 @@
 # ADR-0013: Customer app confirmation and PIN share delivery completion
 
-- **Status:** Accepted, implemented in code; pending live-project verification
+- **Status:** Superseded by [ADR-0014](0014-pin-only-delivery-confirmation.md)
 - **Date:** 2026-12-26
 
 ## Context

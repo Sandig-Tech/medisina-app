@@ -5,7 +5,7 @@ import { displayOrderNumber } from '../../store/mappers';
 const DELIVERY_STEP_DETAILS = [
   'Go to the pickup botica and collect the order.',
   'Head to the customer drop-off with the order.',
-  'At drop-off, ask the customer to confirm in the app or provide their 4-digit PIN.',
+  'At handoff, ask the customer to show you their 4-digit pickup PIN.',
   'Delivery confirmation received.',
 ] as const;
 
@@ -18,12 +18,12 @@ interface ActiveRunTabProps {
   isPinLocked: boolean;
   pinError: { orderId: string; message: string } | null;
   remainingLockSeconds: number;
-  confirmationPending: boolean;
-  requestingConfirmation: boolean;
+  isPinRequestLocked: boolean;
+  pinRequestRemainingSeconds: number;
   remainingPinAttempts: number;
   onDeliveryPinChange: (value: string) => void;
   onConfirmDelivery: () => void;
-  onRequestCustomerConfirmation: () => void;
+  onAskCustomerForPin: () => void;
   onAdvanceStep: () => void;
   onOpenChat: () => void;
   onSelectActiveRun: (orderId: string) => void;
@@ -39,12 +39,12 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
   isPinLocked,
   pinError,
   remainingLockSeconds,
-  confirmationPending,
-  requestingConfirmation,
+  isPinRequestLocked,
+  pinRequestRemainingSeconds,
   remainingPinAttempts,
   onDeliveryPinChange,
   onConfirmDelivery,
-  onRequestCustomerConfirmation,
+  onAskCustomerForPin,
   onAdvanceStep,
   onOpenChat,
   onSelectActiveRun,
@@ -177,29 +177,21 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
       <footer className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
         {activeOrder.deliveryStep === 3 ? (
           <>
-            {confirmationPending ? (
-              <p role="status" className="rounded-md bg-primary-container px-gutter-md py-gutter-sm font-label text-label-md text-on-primary-container">
-                Waiting for customer confirmation… The request expires after 15 minutes.
-              </p>
-            ) : (
-              <button
-                type="button"
-                disabled={requestingConfirmation}
-                onClick={onRequestCustomerConfirmation}
-                className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-65"
-              >
-                {requestingConfirmation
-                  ? 'Requesting confirmation…'
-                  : activeOrder.confirmationRequestedAt
-                    ? 'Request app confirmation again'
-                    : 'Ask customer to confirm in app'}
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={isPinRequestLocked}
+              onClick={onAskCustomerForPin}
+              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-surface-container-high disabled:text-on-surface-variant"
+            >
+              {isPinRequestLocked
+                ? `PIN reminder sent · Retry in ${pinRequestRemainingSeconds}s`
+                : 'Ask customer to have pickup PIN ready'}
+            </button>
             <label
               htmlFor="delivery-pin"
               className="font-label text-label-sm text-on-surface"
             >
-              PIN fallback (if the customer cannot confirm in app)
+              Delivery PIN
             </label>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-gutter-sm">
               <input
@@ -208,6 +200,7 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
                 inputMode="numeric"
                 maxLength={4}
                 autoComplete="off"
+                placeholder="4-digit PIN"
                 aria-label="Enter the customer’s 4-digit delivery PIN"
                 value={deliveryPin}
                 disabled={isPinLocked}
@@ -225,11 +218,12 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
                 type="button"
                 disabled={isPinLocked}
                 onClick={onConfirmDelivery}
-                className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-65 transition-colors duration-state-change ease-state-change"
+                className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 disabled:opacity-65 transition-colors duration-state-change ease-state-change"
               >
                 Complete Delivery
               </button>
             </div>
+            <p className="font-body text-label-sm text-on-surface-variant">Shown in the customer’s app. Ask them to share it at handoff, not in chat.</p>
             <p
               id="delivery-pin-attempts"
               className={`font-body text-label-sm ${
@@ -260,7 +254,7 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
             type="button"
             disabled={activeOrder.deliveryStep >= 4}
             onClick={onAdvanceStep}
-            className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-65 transition-colors duration-state-change ease-state-change"
+            className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 disabled:opacity-65 transition-colors duration-state-change ease-state-change"
           >
             {advanceButtonLabel}
           </button>

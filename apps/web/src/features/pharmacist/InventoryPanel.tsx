@@ -25,7 +25,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
       <button
         type="button"
         onClick={onOpenAddStock}
-        className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap shrink-0 hover:bg-primary-container transition-colors"
+        className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap shrink-0 hover:bg-primary/90 transition-colors"
       >
         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
           add
@@ -167,7 +167,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
                   type="button"
                   onClick={() => onAdjustCount(item.id, 1)}
                   aria-label={`Increase ${item.medName} stock`}
-                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT bg-primary text-on-primary hover:bg-primary-container transition-colors"
+                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT bg-primary text-on-primary hover:bg-primary/90 transition-colors"
                 >
                   <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                     add

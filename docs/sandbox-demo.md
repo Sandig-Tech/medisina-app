@@ -4,7 +4,7 @@ This walkthrough uses a blank development database, real Supabase accounts, and 
 
 ## Current state
 
-The customer, pharmacist, and driver workspaces use the API for business data. Customer stock search spans verified boticas. Pharmacist stock search is scoped to the signed-in pharmacist's verified botica. Pharmacist verification gates the driver queue. Delivery can be confirmed by the customer in app or by the assigned driver entering the customer's PIN.
+The customer, pharmacist, and driver workspaces use the API for business data. Customer stock search spans verified boticas. Pharmacist stock search is scoped to the signed-in pharmacist's verified botica. Pharmacist verification gates the driver queue. Delivery is completed by the assigned driver entering the customer's PIN.
 
 No Supabase project is provisioned in this workspace. The API route tests use isolated synthetic responses; they do not prove the live database, storage, or full cross-device flow.
 
@@ -19,7 +19,7 @@ The walkthrough needs:
 - One registered customer.
 - One registered pharmacist linked to a staff-verified pharmacy.
 - One registered driver approved by staff.
-- `0001` through `0008` applied in order. `0007_stock_reservation.sql` covers atomic stock reservation and publication; `0008_delivery_confirmation.sql` adds app confirmation and the audited staff release operation.
+- `0001` through `0008` applied in order. `0007_stock_reservation.sql` covers atomic stock reservation and publication; `0008_delivery_confirmation.sql` adds the legacy confirmation fields and the audited staff release operation.
 
 ## Run the flow
 
@@ -28,10 +28,10 @@ The walkthrough needs:
 3. Place an order from the returned inventory item.
 4. Sign in as the pharmacist and verify the order.
 5. Sign in as the driver, accept the verified order, and advance delivery.
-6. At delivery step 3, request app confirmation. In the customer browser, open or refresh the order, confirm only after receiving the medicine, and verify the driver sees the completion after polling.
-7. On a separate order, complete delivery with the PIN shown to the customer and verify the completion method is `pin`.
+6. At delivery step 3, use **Ask customer to have pickup PIN ready** in the Active trip view and verify the preset message appears in the order's driver chat; a second attempt within 30 seconds is disabled and shows the retry countdown.
+7. Complete delivery with the PIN shown to the customer and verify the completion method is `pin`.
 8. Match each request to its `x-request-id` and API log entry. Search terms are redacted from API request logs.
 
 ## Limits
 
-This is not an isolated sandbox. Customer confirmation is visible after app open/refresh, not through push or Realtime; driver convergence uses 10-second polling. Offline reminder alarms are not part of this walkthrough. Confirm the full flow against a configured development project before calling it live-verified. See the [delivery confirmation support runbook](./workflows/delivery-confirmation-support.md) for unresolved handoffs.
+This is not an isolated sandbox. The PIN-ready request is an ordinary chat message, not a push or Realtime event; the customer sees it when the thread loads, and there is no confirmation-driven polling. Offline reminder alarms are not part of this walkthrough. Confirm the full flow against a configured development project before calling it live-verified. See the [delivery confirmation support runbook](./workflows/delivery-confirmation-support.md) for unresolved handoffs.

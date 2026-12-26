@@ -87,6 +87,19 @@ export const orderRouter = new Hono()
     const sb = requireSupabase();
     const orderNumber = `#MDS-${randomUUID().replaceAll('-', '').toUpperCase()}`;
 
+    // Rx gate at the API boundary: the client also blocks this, but the server
+    // is the rule. An rx-required medicine needs a prescription photo.
+    const { data: inventory, error: inventoryError } = await sb
+      .from('store_inventory')
+      .select('medicines!inner(is_rx_required)')
+      .eq('id', body.data.inventory_id)
+      .maybeSingle();
+    if (inventoryError) return dbError(c, inventoryError.message);
+    const medicine = Array.isArray(inventory) ? inventory[0] : inventory;
+    if (medicine?.medicines?.is_rx_required && !body.data.rx_image_url) {
+      return fail(c, 422, 'RX_IMAGE_REQUIRED', 'A prescription photo is required for this medicine');
+    }
+
     // create_order_with_stock locks the shelf row, re-checks availability, and
     // inserts the order + decrements stock in one transaction (migration 0007),
     // so concurrent checkouts cannot both pass a read-then-write stock check.
