@@ -138,6 +138,8 @@ export interface ChatMessage {
   isSelf: boolean;
   text: string;
   timestamp: string;
+  /** Raw sent_at, for ordering messages that arrive out of order. */
+  sentAt: string;
 }
 
 /** Identifies one chat thread: an order channel, or a stock ping. */

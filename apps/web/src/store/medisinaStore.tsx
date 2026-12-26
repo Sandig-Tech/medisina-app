@@ -582,7 +582,10 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           error: null,
           threads: {
             ...prev.threads,
-            [key]: messages.map((message) => mappers.mapMessage(message, viewer.id)),
+            [key]: mappers.mergeMessages(
+              prev.threads[key] ?? [],
+              messages.map((message) => mappers.mapMessage(message, viewer.id))
+            ),
           },
         }));
       } catch (err) {
@@ -604,7 +607,7 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setState((prev) => ({
           ...prev,
           error: null,
-          threads: { ...prev.threads, [key]: [...(prev.threads[key] ?? []), mapped] },
+          threads: { ...prev.threads, [key]: mappers.mergeMessages(prev.threads[key] ?? [], [mapped]) },
         }));
       } catch (err) {
         setState((prev) => ({ ...prev, error: messageOf(err) }));

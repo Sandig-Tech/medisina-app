@@ -314,5 +314,12 @@ export function mapMessage(row: MessageRow, viewerId: string): ChatMessage {
     isSelf: row.sender_id === viewerId,
     text: row.message,
     timestamp: clockTime(row.sent_at),
+    sentAt: row.sent_at,
   };
+}
+
+/** Union of two message lists by id, oldest first. */
+export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const byId = new Map([...current, ...incoming].map((message) => [message.id, message]));
+  return [...byId.values()].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
 }
