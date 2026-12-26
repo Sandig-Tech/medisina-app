@@ -79,7 +79,7 @@ store/                     API-backed business data and in-memory view state
                              types · initialState · mappers · medisinaStore
 ```
 
-**Current-state note:** Supabase environment variables enable sign-in; without them, the app shows setup instructions and does not open a role workspace ([ADR-0009](./adr/0009-demo-and-live-modes.md)). The role comes from `GET /api/me`. `store/initialState.ts` starts with empty lists, `store/mappers.ts` converts API rows, and `store/medisinaStore.tsx` loads and mutates data through API routes. It keeps fetched data in memory for rendering only. There is no business-data `localStorage` persistence, cross-tab sync, or offline write queue ([ADR-0010](./adr/0010-api-single-store.md)). Synthetic records exist only in unit-test fixtures.
+**Current-state note:** Supabase environment variables enable sign-in; without them, the app shows setup instructions and does not open a role workspace ([ADR-0009](./adr/0009-authenticated-workspaces.md)). The role comes from `GET /api/me`. `store/initialState.ts` starts with empty lists, `store/mappers.ts` converts API rows, and `store/medisinaStore.tsx` loads and mutates data through API routes. It keeps fetched data in memory for rendering only. There is no business-data `localStorage` persistence, cross-tab sync, or offline write queue ([ADR-0010](./adr/0010-api-single-store.md)). Synthetic records exist only in unit-test fixtures.
 
 ## 5. Data model
 

@@ -24,7 +24,7 @@ Domain terms a model or newcomer needs to read the rest of the docs.
 | **Service role** | The Supabase key the API uses. It bypasses RLS, so the API itself must check ownership of every row it touches. Server-side only; never ship it to the browser. |
 | **Anon key** | The public Supabase key the browser uses for sign-in. Safe to ship; RLS still applies to what it can read. |
 | **Requested role** | The Pharmacist or Driver option chosen at sign-up. It is only a request: the account stays a customer until staff approve it ([ADR-0006](./adr/0006-role-requests-approved-by-staff.md)). |
-| **Authenticated workspace** | A role-specific PWA shown only after Supabase sign-in and profile resolution through `GET /api/me` ([ADR-0009](./adr/0009-demo-and-live-modes.md)). |
+| **Authenticated workspace** | A role-specific PWA shown only after Supabase sign-in and profile resolution through `GET /api/me` ([ADR-0009](./adr/0009-authenticated-workspaces.md)). |
 | **Thread (chat)** | One conversation for an order channel (`pharmacist_to_customer`, `driver_to_customer`) or an ad-hoc stock ping conversation. The store keys these as `order:<id>:<channel>` or `ping:<id>` with `threadKey`. |
 | **Pickup PIN** | Four-digit code created with an order. The driver submits it at delivery step 4. Drivers never receive the stored PIN. Five incorrect attempts trigger a 30-second lock. |
 | **Request id** | Short id on every API response (`x-request-id`) and on each log line the request causes. Use it to match a browser error to server logs. |
