@@ -74,7 +74,7 @@ export const messageRouter = new Hono()
     if (!query.success) return fail(c, 400, 'VALIDATION', 'order_id or ping_id and channel are required');
 
     const loaded = await loadThread(c, query.data, query.data.channel);
-    if (!loaded.ok) return loaded.res;
+    if ('res' in loaded) return loaded.res;
 
     const sb = requireSupabase();
     const byThread =
@@ -99,10 +99,10 @@ export const messageRouter = new Hono()
   .post('/', async (c) => {
     const auth = c.get('auth');
     const body = await readBody(c, SendMessageRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const loaded = await loadThread(c, body.data, body.data.channel);
-    if (!loaded.ok) return loaded.res;
+    if ('res' in loaded) return loaded.res;
 
     const sb = requireSupabase();
     const { data, error } = await sb

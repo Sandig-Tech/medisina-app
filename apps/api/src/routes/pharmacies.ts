@@ -24,7 +24,7 @@ export const pharmacyRouter = new Hono()
   .patch('/me', requireRole('pharmacist'), requirePharmacy, async (c) => {
     const { pharmacyId } = c.get('auth');
     const body = await readBody(c, UpdatePharmacyRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     const { data, error } = await sb

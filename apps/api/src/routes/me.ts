@@ -38,7 +38,7 @@ export const meRouter = new Hono()
   .patch('/', async (c) => {
     const { userId } = c.get('auth');
     const body = await readBody(c, UpdateProfileRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     const { data, error } = await sb

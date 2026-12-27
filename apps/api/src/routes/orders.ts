@@ -82,7 +82,7 @@ export const orderRouter = new Hono()
   .post('/', requireRole('customer'), async (c) => {
     const auth = c.get('auth');
     const body = await readBody(c, CreateOrderRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     const orderNumber = `#MDS-${randomUUID().replaceAll('-', '').toUpperCase()}`;
@@ -150,7 +150,7 @@ export const orderRouter = new Hono()
     const auth = c.get('auth');
     const orderId = c.req.param('id');
     const body = await readBody(c, VerifyOrderRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     const { data: order, error: loadErr } = await sb
@@ -228,7 +228,7 @@ export const orderRouter = new Hono()
     const auth = c.get('auth');
     const orderId = c.req.param('id');
     const body = await readBody(c, WithdrawDriverRunRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     const { data, error } = await sb.rpc('withdraw_driver_order', {
@@ -397,7 +397,7 @@ export const orderRouter = new Hono()
     const auth = c.get('auth');
     const orderId = c.req.param('id');
     const body = await readBody(c, AdvanceDeliveryRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     const { data: order, error: loadErr } = await sb

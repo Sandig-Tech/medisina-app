@@ -32,7 +32,7 @@ export const reminderRouter = new Hono()
   .post('/', requireRole('customer', 'pharmacist'), async (c) => {
     const auth = c.get('auth');
     const body = await readBody(c, CreateReminderRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     let userId = auth.userId;
@@ -80,7 +80,7 @@ export const reminderRouter = new Hono()
     const auth = c.get('auth');
     const id = c.req.param('id');
     const body = await readBody(c, ReminderActionRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const patch =
       body.data.action === 'taken'

@@ -15,7 +15,7 @@ export async function readBody<T>(
 ): Promise<{ ok: true; data: T } | { ok: false; res: Response }> {
   const body = await c.req.json().catch(() => null);
   const parsed = schema.safeParse(body);
-  if (!parsed.success) {
+  if ('error' in parsed) {
     return { ok: false, res: fail(c, 400, 'VALIDATION', parsed.error.issues[0]?.message ?? 'Invalid body') };
   }
   return { ok: true, data: parsed.data };

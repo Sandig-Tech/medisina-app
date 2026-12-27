@@ -17,7 +17,7 @@ export const pingRouter = new Hono()
   .post('/', requireRole('customer'), async (c) => {
     const auth = c.get('auth');
     const body = await readBody(c, PingRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
 
@@ -79,7 +79,7 @@ export const pingRouter = new Hono()
     const auth = c.get('auth');
     const id = c.req.param('id');
     const body = await readBody(c, RespondPingRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     const { data: ping, error: loadErr } = await sb

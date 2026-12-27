@@ -53,7 +53,7 @@ export const stockRouter = new Hono()
   .post('/', requireRole('pharmacist', 'admin'), requirePharmacy, async (c) => {
     const auth = c.get('auth');
     const body = await readBody(c, PublishStockRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
     const parsed = { data: body.data };
 
     // A pharmacist can only publish to their own botica.
@@ -106,7 +106,7 @@ export const stockRouter = new Hono()
     const auth = c.get('auth');
     const id = c.req.param('id');
     const body = await readBody(c, UpdateStockRequest);
-    if (!body.ok) return body.res;
+    if ('res' in body) return body.res;
 
     const sb = requireSupabase();
     const { data: item, error: loadErr } = await sb
