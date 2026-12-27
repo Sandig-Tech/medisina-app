@@ -48,7 +48,7 @@ export const WithdrawRunModal: React.FC<WithdrawRunModalProps> = ({
     <Dialog
       open
       title={`Withdraw ${orderNumber}?`}
-      subtitle="You can withdraw only before pickup. This returns the order to the shared queue."
+      subtitle="You can withdraw only before pickup. This returns the order to the shared queue and notifies the pharmacy and customer."
       closeLabel="Close withdrawal dialog"
       disableClose={submitting}
       onClose={onClose}

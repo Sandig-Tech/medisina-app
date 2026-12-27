@@ -241,9 +241,19 @@ export const orderRouter = new Hono()
       return fail(c, 409, 'WITHDRAW_NOT_ALLOWED', 'This run can only be withdrawn before pickup');
     }
 
+    const withdrawn = data as Record<string, unknown>;
+    const orderNumber = typeof withdrawn.order_number === 'string' ? withdrawn.order_number : orderId;
+    const { error: chatErr } = await sb.from('chat_messages').insert({
+      order_id: orderId,
+      sender_id: auth.userId,
+      channel: 'pharmacist_to_customer',
+      message: `Rider withdrew from order ${orderNumber} before pickup (${body.data.reason}). The order has been returned to the queue for another rider.`,
+    });
+    if (chatErr) log.warn('withdrawal notice not delivered', { order: orderId, reason: chatErr.message });
+
     log.verbose('driver withdrew run', { order: orderId, driver: auth.userId });
     c.set('auditRecordId', orderId);
-    return c.json({ order: forDriver(data as Record<string, unknown>) });
+    return c.json({ order: forDriver(withdrawn) });
   })
 
   /** POST /orders/:id/request-confirmation — ask the owning customer to confirm in app. */

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send } from 'lucide-react';
 import type { ChatMessage } from '../../../store/medisinaStore';
 import { CHAT_QUICK_REPLIES } from '../formConstants';
@@ -20,6 +20,12 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
   onClose,
 }) => {
   const [chatInput, setChatInput] = useState('');
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const lastMessageId = messages[messages.length - 1]?.id;
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [customer.customerId, messages.length, lastMessageId]);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -71,7 +77,7 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
         </div>
       }
     >
-      <div className="flex min-h-[180px] flex-col gap-gutter-sm">
+      <div aria-live="polite" className="flex min-h-[180px] flex-col gap-gutter-sm">
         {messages.length === 0 ? (
           <div className="my-auto">
             <EmptyState
@@ -101,6 +107,7 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
             </div>
           ))
         )}
+        <div ref={endRef} aria-hidden="true" />
       </div>
     </Dialog>
   );

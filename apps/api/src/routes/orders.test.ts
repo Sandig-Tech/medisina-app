@@ -27,6 +27,7 @@ test('driver accept and pre-pickup withdrawal use atomic RPCs and hide customer 
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
 
   const rpcCalls: Array<{ name: string; body: Record<string, unknown> }> = [];
+  const chatInserts: Array<Record<string, unknown>> = [];
   let role: 'driver' | 'customer' = 'driver';
   globalThis.fetch = async (input, init) => {
     const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -45,6 +46,10 @@ test('driver accept and pre-pickup withdrawal use atomic RPCs and hide customer 
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       rpcCalls.push({ name: 'withdraw_driver_order', body });
       return Response.json(body.p_order_id === 'cannot-withdraw' ? null : { ...orderRow, status: 'verified', driver_id: null });
+    }
+    if (url.pathname.endsWith('/rest/v1/chat_messages')) {
+      chatInserts.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return new Response(null, { status: 201 });
     }
     if (url.pathname.endsWith('/rest/v1/audit_logs')) {
       return new Response(null, { status: 201 });
@@ -79,6 +84,10 @@ test('driver accept and pre-pickup withdrawal use atomic RPCs and hide customer 
       name: 'withdraw_driver_order',
       body: { p_order_id: orderId, p_driver_id: driverId, p_reason: 'Vehicle issue' },
     });
+    assert.equal(chatInserts.length, 1);
+    assert.equal(chatInserts[0]?.channel, 'pharmacist_to_customer');
+    assert.equal(chatInserts[0]?.order_id, orderId);
+    assert.match(String(chatInserts[0]?.message), /withdrew from order #MDS-TEST-001/i);
 
     const blockedResponse = await app.request('/api/orders/cannot-withdraw/withdraw', {
       method: 'POST',

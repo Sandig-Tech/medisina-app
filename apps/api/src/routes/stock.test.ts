@@ -261,6 +261,43 @@ test('authenticated stock search is role-scoped and verified orders reach the dr
       body: JSON.stringify({ stock_count: 99 }),
     });
     assert.equal(staleResponse.status, 400);
+
+    // Oversized unit_price and long generic names fail validation cleanly before Postgres.
+    const overflowResponse = await app.request('/api/stock', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer pharmacist-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        pharmacy_id: pharmacyId,
+        med_name: 'Amlodipine 5mg',
+        stock_count: 5,
+        unit_price: 9999999999,
+        dosage: '1 tab daily',
+        attach_to_reminders: false,
+      }),
+    });
+    assert.equal(overflowResponse.status, 400);
+    assert.equal((await overflowResponse.json() as { code: string }).code, 'VALIDATION');
+
+    const longNameResponse = await app.request('/api/stock', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer pharmacist-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        pharmacy_id: pharmacyId,
+        med_name: 'A'.repeat(120),
+        stock_count: 5,
+        unit_price: 10,
+        dosage: '1 tab daily',
+        attach_to_reminders: false,
+      }),
+    });
+    assert.equal(longNameResponse.status, 400);
+    assert.equal((await longNameResponse.json() as { code: string }).code, 'VALIDATION');
   } finally {
     globalThis.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.SUPABASE_URL;

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Bike,
   KeyRound,
@@ -43,49 +43,62 @@ const MessengerBubbleList: React.FC<{
   senderLabel: string;
   emptyTitle: string;
   emptyDescription: string;
-}> = ({ messages, senderLabel, emptyTitle, emptyDescription }) => (
-  <div
-    aria-live="polite"
-    className="flex max-h-[360px] min-h-[220px] flex-col gap-3 overflow-y-auto bg-surface-container-low/50 px-gutter-md py-gutter-md"
-  >
-    {messages.length === 0 ? (
-      <div className="my-auto">
-        <EmptyState
-          icon={MessageCircle}
-          title={emptyTitle}
-          description={emptyDescription}
-        />
-      </div>
-    ) : (
-      messages.map((msg) => (
-        <div
-          key={msg.id}
-          className={`flex max-w-[85%] flex-col gap-1 ${
-            msg.isSelf ? 'items-end self-end' : 'items-start self-start'
-          }`}
-        >
-          {!msg.isSelf && (
-            <span className="px-1 font-label text-xs font-medium text-on-surface-variant">
-              {senderLabel}
-            </span>
-          )}
+  threadId: string;
+}> = ({ messages, senderLabel, emptyTitle, emptyDescription, threadId }) => {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastMessageId = messages[messages.length - 1]?.id;
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+  }, [threadId, messages.length, lastMessageId]);
+
+  return (
+    <div
+      ref={scrollContainerRef}
+      aria-live="polite"
+      className="flex max-h-[360px] min-h-[220px] flex-col gap-3 overflow-y-auto bg-surface-container-low/50 px-gutter-md py-gutter-md"
+    >
+      {messages.length === 0 ? (
+        <div className="my-auto">
+          <EmptyState
+            icon={MessageCircle}
+            title={emptyTitle}
+            description={emptyDescription}
+          />
+        </div>
+      ) : (
+        messages.map((msg) => (
           <div
-            className={`rounded-2xl px-4 py-2.5 shadow-[var(--shadow-xs)] ${
-              msg.isSelf
-                ? 'rounded-br-sm bg-primary text-on-primary'
-                : 'rounded-bl-sm border border-outline-variant bg-surface-container-lowest text-on-surface'
+            key={msg.id}
+            className={`flex max-w-[85%] flex-col gap-1 ${
+              msg.isSelf ? 'items-end self-end' : 'items-start self-start'
             }`}
           >
-            <p className="font-body text-body-lg leading-snug">{msg.text}</p>
+            {!msg.isSelf && (
+              <span className="px-1 font-label text-xs font-medium text-on-surface-variant">
+                {senderLabel}
+              </span>
+            )}
+            <div
+              className={`rounded-2xl px-4 py-2.5 shadow-[var(--shadow-xs)] ${
+                msg.isSelf
+                  ? 'rounded-br-sm bg-primary text-on-primary'
+                  : 'rounded-bl-sm border border-outline-variant bg-surface-container-lowest text-on-surface'
+              }`}
+            >
+              <p className="font-body text-body-lg leading-snug">{msg.text}</p>
+            </div>
+            <span className="px-1 font-mono text-xs text-on-surface-variant">
+              {msg.timestamp}
+            </span>
           </div>
-          <span className="px-1 font-mono text-xs text-on-surface-variant">
-            {msg.timestamp}
-          </span>
-        </div>
-      ))
-    )}
-  </div>
-);
+        ))
+      )}
+    </div>
+  );
+};
 
 export const CustomerChatsPanel: React.FC<CustomerChatsPanelProps> = ({
   chatChannel,
@@ -232,6 +245,7 @@ export const CustomerChatsPanel: React.FC<CustomerChatsPanelProps> = ({
           </header>
 
           <MessengerBubbleList
+            threadId={pharmaTarget ? `${pharmaTarget.kind}:${pharmaTarget.kind === 'ping' ? pharmaTarget.pingId : pharmaTarget.orderId}` : 'pharma-none'}
             messages={pharmaMessages}
             senderLabel="Pharmacist"
             emptyTitle={pharmaTarget ? 'Say hello!' : 'No chat yet'}
@@ -333,6 +347,7 @@ export const CustomerChatsPanel: React.FC<CustomerChatsPanelProps> = ({
           )}
 
           <MessengerBubbleList
+            threadId={driverTarget?.kind === 'order' ? `driver:${driverTarget.orderId}` : 'driver-none'}
             messages={driverMessages}
             senderLabel="Rider"
             emptyTitle={driverTarget ? 'No messages yet' : 'No rider assigned yet'}

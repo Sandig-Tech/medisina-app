@@ -176,25 +176,39 @@ export const PingRequest = z.object({
 });
 export type PingRequest = z.infer<typeof PingRequest>;
 
+export const MAX_MED_NAME_LENGTH = 80;
+export const MAX_BRAND_NAME_LENGTH = 80;
+export const MAX_DOSAGE_NOTE_LENGTH = 120;
+export const MAX_BATCH_NUMBER_LENGTH = 50;
+export const MAX_STOCK_COUNT = 1_000_000;
+/** Matches Postgres `numeric(10,2)` upper bound so oversized prices fail cleanly in validation. */
+export const MAX_UNIT_PRICE = 99_999_999.99;
+
 /** POST /stock — pharmacist Picture-to-Stock publish (target <15s). */
 export const PublishStockRequest = z.object({
   pharmacy_id: z.string().uuid(),
-  med_name: z.string().trim().min(1),
-  stock_count: z.number().int().positive(),
-  unit_price: z.number().positive(),
-  dosage: z.string().trim().min(1),
+  med_name: z.string().trim().min(1, 'Enter the medicine name').max(MAX_MED_NAME_LENGTH, `Medicine name must be ${MAX_MED_NAME_LENGTH} characters or fewer`),
+  stock_count: z.number().int('Quantity must be a whole number').positive('Quantity must be greater than zero').max(MAX_STOCK_COUNT, `Quantity cannot exceed ${MAX_STOCK_COUNT.toLocaleString()}`),
+  unit_price: z
+    .number()
+    .positive('Unit price must be greater than zero')
+    .max(MAX_UNIT_PRICE, `Unit price cannot exceed ₱${MAX_UNIT_PRICE.toLocaleString('en-US', { minimumFractionDigits: 2 })}`)
+    .refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, {
+      message: 'Unit price can have at most 2 decimal places',
+    }),
+  dosage: z.string().trim().min(1, 'Enter the recommended dosage').max(MAX_DOSAGE_NOTE_LENGTH, `Dosage note must be ${MAX_DOSAGE_NOTE_LENGTH} characters or fewer`),
   /** Storage path or URL of the shelf photo, when one was captured. */
   photo_url: z.string().optional(),
   attach_to_reminders: z.boolean(),
   // Catalog details the capture screen collects (stored on medicines / inventory).
-  generic_name: z.string().min(1).optional(),
-  brand_name: z.string().min(1).optional(),
+  generic_name: z.string().trim().min(1).max(MAX_MED_NAME_LENGTH, `Generic name must be ${MAX_MED_NAME_LENGTH} characters or fewer`).optional(),
+  brand_name: z.string().trim().min(1).max(MAX_BRAND_NAME_LENGTH, `Brand name must be ${MAX_BRAND_NAME_LENGTH} characters or fewer`).optional(),
   dosage_form: z.string().min(1).optional(),
   packaging_unit: z.string().min(1).optional(),
   rx_required: z.boolean().optional(),
   expires_at: z.string().datetime().optional(),
-  batch_number: z.string().min(1).optional(),
-  reorder_threshold: z.number().int().nonnegative().optional(),
+  batch_number: z.string().trim().min(1).max(MAX_BATCH_NUMBER_LENGTH, `Batch number must be ${MAX_BATCH_NUMBER_LENGTH} characters or fewer`).optional(),
+  reorder_threshold: z.number().int('Low-stock alert must be a whole number').nonnegative().max(MAX_STOCK_COUNT, `Low-stock alert cannot exceed ${MAX_STOCK_COUNT.toLocaleString()}`).optional(),
 });
 export type PublishStockRequest = z.infer<typeof PublishStockRequest>;
 
@@ -267,8 +281,12 @@ export type ListMessagesQuery = z.infer<typeof ListMessagesQuery>;
 export const UpdateStockRequest = z
   .object({
     stock_delta: z.number().int().refine((v) => v !== 0, { message: 'stock_delta cannot be zero' }).optional(),
-    unit_price: z.number().nonnegative().optional(),
-    recommended_dosage: z.string().min(1).optional(),
+    unit_price: z
+      .number()
+      .nonnegative()
+      .max(MAX_UNIT_PRICE, `Unit price cannot exceed ₱${MAX_UNIT_PRICE.toLocaleString('en-US', { minimumFractionDigits: 2 })}`)
+      .optional(),
+    recommended_dosage: z.string().trim().min(1).max(MAX_DOSAGE_NOTE_LENGTH).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 export type UpdateStockRequest = z.infer<typeof UpdateStockRequest>;

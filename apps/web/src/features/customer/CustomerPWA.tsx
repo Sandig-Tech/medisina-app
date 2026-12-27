@@ -7,6 +7,7 @@ import {
   MessageSquare,
   Pill,
   UserRound,
+  X,
 } from 'lucide-react';
 import {
   threadKey,
@@ -75,6 +76,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   const [pharmaInput, setPharmaInput] = useState('');
   const [driverInput, setDriverInput] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
   const [checkoutDetails, setCheckoutDetails] = useState<CheckoutDetails>({
     patientName: customerProfile.name,
     caregiverName: customerProfile.caregiverName,
@@ -404,10 +406,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               profile={customerProfile}
               orders={resetaOrders}
               initialSection={profileSection}
-              onSectionChange={(section) => {
-                setProfileSection(section);
-                if (section === 'orders') setActiveTab('orders');
-              }}
+              onSectionChange={setProfileSection}
               onSave={updateCustomerProfile}
               onLogout={onLogout}
               reminders={reminders}
@@ -420,13 +419,23 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
         </>
       )}
 
-      {/* Subtle compliance & scope footer instead of a loud permanent top banner */}
-      <footer className="flex items-start gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm text-on-surface-variant">
-        <Info className="mt-0.5 size-4 shrink-0 text-outline" aria-hidden="true" />
-        <p className="font-body text-xs leading-relaxed">
-          Pharmacy staff verify original prescriptions and discount eligibility before release. Saved reminders do not sound alarms yet.
-        </p>
-      </footer>
+      {/* Subtle dismissible compliance & scope footer */}
+      {!noticeDismissed && (
+        <footer className="flex items-start gap-2 rounded-lg border border-outline-variant bg-surface-container-low py-gutter-sm pl-gutter-md pr-2 text-on-surface-variant">
+          <Info className="mt-1 size-4 shrink-0 text-outline" aria-hidden="true" />
+          <p className="flex-1 self-center font-body text-xs leading-relaxed">
+            Pharmacy staff verify original prescriptions and discount eligibility before release. Saved reminders do not sound alarms yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => setNoticeDismissed(true)}
+            aria-label="Dismiss notice"
+            className="grid size-11 shrink-0 place-items-center rounded-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </footer>
+      )}
 
       <BottomNavigation
         ariaLabel="Customer navigation"

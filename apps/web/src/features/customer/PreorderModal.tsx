@@ -80,54 +80,67 @@ export const PreorderModal: React.FC<PreorderModalProps> = ({
       <div className="flex flex-col gap-gutter-md">
         {/* Reseta Photo Dropzone */}
         <label
-          className={`flex cursor-pointer items-center gap-gutter-md rounded-lg border border-dashed p-gutter-md transition-colors ${
+          className={`flex cursor-pointer flex-col gap-gutter-sm rounded-lg border border-dashed p-gutter-md transition-colors sm:flex-row sm:items-center sm:gap-gutter-md ${
             resetaUploadPath
               ? 'border-secondary bg-success-container/40'
               : item.rxRequired
-                ? 'border-primary/40 bg-primary-container/35 hover:bg-primary-container/55'
+                ? 'border-primary/45 bg-primary-container/35 hover:bg-primary-container/55'
                 : 'border-outline-variant bg-surface-container-low hover:bg-surface-container'
           }`}
         >
-          <span
-            className={`grid size-11 shrink-0 place-items-center rounded-md ${
-              resetaUploadPath
-                ? 'bg-secondary text-on-secondary'
-                : 'bg-primary-container text-primary'
-            }`}
-          >
-            {resetaUploadPath ? (
-              <CheckCircle2 className="size-5" aria-hidden="true" />
-            ) : (
-              <FileUp className="size-5" aria-hidden="true" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-label text-label-sm text-on-surface">{resetaFilename}</p>
-            <p className="mt-0.5 font-body text-xs text-on-surface-variant">
-              {item.rxRequired
-                ? 'Required. Sent to the pharmacy’s private storage for verification.'
-                : 'Optional photo uploaded privately. Original reseta checked at counter.'}
-            </p>
+          <div className="flex min-w-0 flex-1 items-center gap-gutter-md">
+            <span
+              className={`grid size-11 shrink-0 place-items-center rounded-md ${
+                resetaUploadPath
+                  ? 'bg-secondary text-on-secondary'
+                  : 'bg-primary-container text-primary'
+              }`}
+            >
+              {resetaUploadPath ? (
+                <CheckCircle2 className="size-5" aria-hidden="true" />
+              ) : (
+                <FileUp className="size-5" aria-hidden="true" />
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-label text-label-sm text-on-surface">
+                {resetaFilename}
+                {item.rxRequired && !resetaUploadPath && (
+                  <span className="ml-1.5 rounded-sm bg-error-container px-1.5 py-0.5 font-label text-xs font-semibold text-on-error-container">
+                    Required
+                  </span>
+                )}
+              </p>
+              <p className="mt-0.5 font-body text-xs text-on-surface-variant">
+                {item.rxRequired
+                  ? 'Tap “Upload photo” to attach a clear image of your prescription (JPG/PNG). Stored privately for pharmacy verification.'
+                  : 'Optional: tap “Upload photo” to attach a clear image of your prescription. Original checked at counter.'}
+              </p>
+            </div>
           </div>
           <span
-            className={`shrink-0 rounded-full px-2.5 py-1 font-label text-xs font-semibold ${
+            className={`inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-md px-gutter-md font-label text-xs font-semibold whitespace-nowrap ${
               resetaUploadPath
-                ? 'bg-secondary text-on-secondary'
-                : item.rxRequired
-                  ? 'bg-error-container text-on-error-container'
-                  : 'bg-surface-container-high text-on-surface-variant'
+                ? 'border border-secondary/30 bg-surface-container-lowest text-secondary'
+                : 'bg-primary text-on-primary shadow-[var(--shadow-xs)]'
             }`}
           >
-            {resetaUploadPath ? 'Added' : item.rxRequired ? 'Required' : 'Upload'}
+            <FileUp className="size-4" aria-hidden="true" />
+            <span>{resetaUploadPath ? 'Change photo' : 'Upload photo'}</span>
           </span>
           <input
             type="file"
             accept="image/*"
+            aria-label={item.rxRequired ? 'Upload required prescription photo' : 'Upload optional prescription photo'}
             className="sr-only"
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = '';
-              if (!file || !file.type.startsWith('image/')) return;
+              if (!file) return;
+              if (!file.type.startsWith('image/')) {
+                onNotify('Please select an image file (JPG, PNG, or WebP).');
+                return;
+              }
               const seq = ++uploadSeqRef.current;
               onResetaStateChange(`Uploading ${file.name}…`, null);
               uploadImage(file, 'reseta')

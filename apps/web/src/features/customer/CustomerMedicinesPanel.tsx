@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   BadgePercent,
   Clock,
   Globe2,
@@ -26,6 +27,16 @@ import { StoreDetailView } from './StoreDetailView';
 import { CustomerMedicineDirectory } from './CustomerMedicineDirectory';
 
 export type MedicinesSubView = 'instock' | 'stores' | 'directory';
+type StockFilter = 'all' | 'confirmed' | 'low' | 'rx' | 'otc';
+type StockSort = 'default' | 'price_asc' | 'price_desc' | 'stock_desc' | 'name_asc';
+
+const STOCK_FILTER_OPTIONS: readonly { value: StockFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'confirmed', label: 'Confirmed' },
+  { value: 'low', label: 'Low Stock' },
+  { value: 'rx', label: 'Rx' },
+  { value: 'otc', label: 'OTC' },
+];
 
 interface CustomerMedicinesPanelProps {
   searchQuery: string;
@@ -63,6 +74,8 @@ export const CustomerMedicinesPanel: React.FC<CustomerMedicinesPanelProps> = ({
 }) => {
   const [subView, setSubView] = useState<MedicinesSubView>(initialSubView);
   const [activeStoreId, setActiveStoreId] = useState<string | null>(initialStoreId);
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
+  const [stockSort, setStockSort] = useState<StockSort>('default');
 
   useEffect(() => {
     setSubView(initialSubView);
@@ -102,6 +115,33 @@ export const CustomerMedicinesPanel: React.FC<CustomerMedicinesPanelProps> = ({
     () => (activeStoreId ? stores.find((store) => store.id === activeStoreId) ?? null : null),
     [stores, activeStoreId]
   );
+
+  const visibleStockItems = useMemo(() => {
+    const filtered = stockItems.filter((item) => {
+      if (stockFilter === 'confirmed') return item.status === 'confirmed';
+      if (stockFilter === 'low') return item.status === 'low';
+      if (stockFilter === 'rx') return item.rxRequired;
+      if (stockFilter === 'otc') return !item.rxRequired;
+      return true;
+    });
+
+    if (stockSort === 'default') return filtered;
+    const sorted = [...filtered];
+    switch (stockSort) {
+      case 'price_asc':
+        return sorted.sort((a, b) => a.basePrice - b.basePrice);
+      case 'price_desc':
+        return sorted.sort((a, b) => b.basePrice - a.basePrice);
+      case 'stock_desc':
+        return sorted.sort((a, b) => b.stockCount - a.stockCount);
+      case 'name_asc':
+        return sorted.sort((a, b) => a.medName.localeCompare(b.medName));
+      default:
+        return sorted;
+    }
+  }, [stockItems, stockFilter, stockSort]);
+
+  const hasActiveFilter = stockFilter !== 'all' || stockSort !== 'default';
 
   const formatPrice = (base: number) => {
     const finalPrice = seniorDiscount ? base * 0.8 : base;
@@ -203,6 +243,64 @@ export const CustomerMedicinesPanel: React.FC<CustomerMedicinesPanelProps> = ({
                 {seniorDiscount ? 'ON · -20%' : 'OFF'}
               </button>
             </div>
+            <div className="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-sm">
+              <div
+                role="group"
+                aria-label="Filter medicines"
+                className="flex gap-1.5 overflow-x-auto pb-0.5"
+              >
+                {STOCK_FILTER_OPTIONS.map((opt) => {
+                  const active = stockFilter === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setStockFilter(opt.value)}
+                      className={`min-h-[40px] shrink-0 rounded-full border px-gutter-md font-label text-xs font-semibold whitespace-nowrap transition-colors ${
+                        active
+                          ? 'border-primary bg-primary text-on-primary'
+                          : 'border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between gap-gutter-sm">
+                <label className="flex min-w-0 flex-1 items-center gap-2 font-label text-label-sm text-on-surface-variant">
+                  <ArrowUpDown className="size-4 shrink-0 text-outline" aria-hidden="true" />
+                  <span className="sr-only">Sort medicines</span>
+                  <select
+                    aria-label="Sort medicines"
+                    value={stockSort}
+                    onChange={(event) => setStockSort(event.target.value as StockSort)}
+                    className="min-h-[42px] w-full max-w-[220px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-label text-label-sm text-on-surface focus:border-primary"
+                  >
+                    <option value="default">Sort: Latest confirmed</option>
+                    <option value="price_asc">Price: Low to high</option>
+                    <option value="price_desc">Price: High to low</option>
+                    <option value="stock_desc">Stock: Highest first</option>
+                    <option value="name_asc">Name: A to Z</option>
+                  </select>
+                </label>
+
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStockFilter('all');
+                      setStockSort('default');
+                    }}
+                    className="min-h-[40px] shrink-0 rounded-md px-2.5 font-label text-xs font-semibold text-primary hover:bg-primary-container/60"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           <section aria-label="Nearby boticas" className="flex flex-col gap-gutter-md">
@@ -211,23 +309,37 @@ export const CustomerMedicinesPanel: React.FC<CustomerMedicinesPanelProps> = ({
               <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
                 {loading
                   ? 'Searching…'
-                  : `${stockItems.length} ${stockItems.length === 1 ? 'listing' : 'listings'}`}
+                  : `${visibleStockItems.length} ${visibleStockItems.length === 1 ? 'listing' : 'listings'}`}
               </span>
             </div>
 
             {loading ? (
               <CardSkeletonList count={3} label="Searching available stock…" />
-            ) : stockItems.length === 0 ? (
+            ) : visibleStockItems.length === 0 ? (
               <EmptyState
                 icon={PackageX}
                 title="No matching stock found"
                 description={
                   searchQuery.trim()
-                    ? `We couldn't find stock matching "${searchQuery}". Try checking the World Index or clear your search.`
-                    : 'No pharmacy stock listings are available right now.'
+                    ? `We couldn't find stock matching "${searchQuery}"${hasActiveFilter ? ' with the selected filter' : ''}. Try checking the World Index or clear your filters.`
+                    : hasActiveFilter
+                      ? 'No listings match the selected filter. Reset filters to see all available stock.'
+                      : 'No pharmacy stock listings are available right now.'
                 }
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
+                    {hasActiveFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStockFilter('all');
+                          setStockSort('default');
+                        }}
+                        className="min-h-[44px] rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-lg font-label text-label-sm text-on-surface hover:bg-surface-container"
+                      >
+                        Reset filters
+                      </button>
+                    )}
                     {searchQuery.trim() && (
                       <button
                         type="button"
@@ -248,7 +360,7 @@ export const CustomerMedicinesPanel: React.FC<CustomerMedicinesPanelProps> = ({
                 }
               />
             ) : (
-              stockItems.map((item) => {
+              visibleStockItems.map((item) => {
                 const isConfirmed = item.status === 'confirmed';
                 const isOutOfStock = item.stockCount === 0;
                 return (

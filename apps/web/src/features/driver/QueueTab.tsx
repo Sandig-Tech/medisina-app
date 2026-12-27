@@ -64,7 +64,7 @@ export const QueueTab: React.FC<QueueTabProps> = ({
     setPendingTicketId(ticket.id);
     try {
       if (await onDecline(ticket.id)) {
-        onToast(`${ticket.orderNumber} declined.`);
+        onToast(`${ticket.orderNumber} passed to other riders — order stays active.`);
       }
     } finally {
       setPendingTicketId(null);
@@ -205,8 +205,11 @@ export const QueueTab: React.FC<QueueTabProps> = ({
                       onClick={() => void declineTicket(ticket)}
                       className="min-h-[46px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface-variant transition-colors hover:bg-surface-container disabled:opacity-60"
                     >
-                      Decline
+                      Pass to other riders
                     </button>
+                    <p className="text-center font-body text-xs text-on-surface-variant">
+                      Passing does not cancel the order; other riders can still accept it.
+                    </p>
                   </div>
                 ) : (
                   <div
