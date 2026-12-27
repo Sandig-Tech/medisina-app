@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
+import { Camera, CheckCircle2, Package } from 'lucide-react';
 import { uploadImage } from '../../../lib/api';
 import type { PublishStockResult } from '../../../store/types';
 import {
@@ -7,6 +8,7 @@ import {
   PACKAGING_UNITS,
 } from '../formConstants';
 import { getDefaultExpiryDate } from '../utils';
+import { Dialog } from '../../shared/Dialog';
 
 interface AddStockModalProps {
   onClose: () => void;
@@ -29,16 +31,16 @@ interface AddStockModalProps {
   onNotify: (message: string) => void;
 }
 
-/** Accessible Picture-to-Stock modal (<15s flow) with full Philippine botica fields. */
+/** Picture-to-Stock modal (<15s flow) with full Philippine botica fields. */
 export const AddStockModal: React.FC<AddStockModalProps> = ({
   onClose,
   onPublish,
   onNotify,
 }) => {
+  const formId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [snapStatus, setSnapStatus] = useState('OCR ready · no photo yet');
+  const [snapStatus, setSnapStatus] = useState('Camera ready · no photo yet');
   const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string | null>(null);
-  /** The raw image; uploaded to POST /uploads when the pharmacist publishes. */
   const [capturedFile, setCapturedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -58,8 +60,8 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
   const [dosage, setDosage] = useState<string>('');
   const [attachReminders, setAttachReminders] = useState(true);
 
-  const handleFileCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleFileCapture = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (!file) return;
     setCapturedFile(file);
     const reader = new FileReader();
@@ -67,16 +69,16 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
       if (typeof reader.result === 'string') {
         setCapturedPhotoUrl(reader.result);
         setCaptureStartedAt(Date.now());
-        setSnapStatus('Photo captured · live timer running');
+        setSnapStatus('Photo captured · timer running');
         onNotify('Packaging photo captured — verify fields & publish');
       }
     };
     reader.readAsDataURL(file);
-    e.target.value = '';
+    event.target.value = '';
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (uploading || publishing) return;
     if (!medName.trim()) {
       setPublishError('Enter the medicine name.');
@@ -103,7 +105,6 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
     }
     setPublishError(null);
 
-    // Shelf photo goes to the private bucket first; the API stores the path.
     let photoUrl: string | undefined;
     if (capturedFile) {
       setUploading(true);
@@ -158,241 +159,222 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Add Stock Picture-to-Stock"
-      onClick={onClose}
-      className="fixed inset-0 z-40 bg-on-surface/60 flex items-center justify-center p-page-margin"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl"
-      >
-        <div className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
-          <div className="min-w-0">
-            <h3 className="font-headline text-headline-md text-on-surface">Add Stock</h3>
-            <p className="font-body text-label-sm text-on-surface-variant">
-              Picture-to-Stock &amp; FEFO shelf entry (&lt;15s)
+    <Dialog
+      open
+      eyebrow="Picture-to-Stock"
+      title="Add Stock"
+      subtitle="Fast FEFO shelf entry (<15s)"
+      closeLabel="Close Add Stock modal"
+      maxWidthClass="max-w-lg"
+      disableClose={uploading || publishing}
+      onClose={onClose}
+      footer={
+        <div className="flex flex-col gap-2">
+          {publishError && (
+            <p role="alert" className="rounded-md bg-error-container px-gutter-md py-2 font-label text-label-sm text-on-error-container">
+              {publishError}
             </p>
+          )}
+          <button
+            type="submit"
+            form={formId}
+            disabled={uploading || publishing}
+            className="min-h-[48px] w-full rounded-md bg-primary font-label text-label-lg text-on-primary shadow-[var(--shadow-xs)] transition-colors hover:bg-primary-hover disabled:opacity-60"
+          >
+            {uploading ? 'Uploading photo…' : publishing ? 'Publishing…' : 'Publish to Live Stock'}
+          </button>
+        </div>
+      }
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleFileCapture}
+        className="hidden"
+      />
+
+      <div className="flex flex-col gap-gutter-md">
+        {/* Capture Card */}
+        <div className="flex items-center justify-between gap-gutter-md rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md">
+          <div className="flex min-w-0 items-center gap-gutter-sm">
+            {capturedPhotoUrl ? (
+              <img
+                src={capturedPhotoUrl}
+                alt="Captured medicine packaging"
+                className="size-14 shrink-0 rounded-md border border-outline-variant object-cover"
+              />
+            ) : (
+              <div className="grid size-14 shrink-0 place-items-center rounded-md bg-primary-container text-primary">
+                <Package className="size-6" aria-hidden="true" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 font-label text-label-sm text-on-surface">
+                <span>Box Photo</span>
+                {capturedPhotoUrl && (
+                  <CheckCircle2 className="size-4 text-secondary" aria-hidden="true" />
+                )}
+              </p>
+              <p className="truncate font-body text-xs text-on-surface-variant">{snapStatus}</p>
+            </div>
           </div>
+
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Close Add Stock modal"
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md bg-surface-container text-on-surface hover:bg-surface-container-high shrink-0"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md bg-primary px-gutter-md font-label text-label-sm text-on-primary transition-colors hover:bg-primary-hover"
           >
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-              close
-            </span>
+            <Camera className="size-4" aria-hidden="true" />
+            <span>{capturedPhotoUrl ? 'Retake' : 'Snap'}</span>
           </button>
         </div>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleFileCapture}
-          className="hidden"
-        />
-
-        {/* Capture Card */}
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
-          <div className="flex items-center justify-between gap-gutter-xs">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex-1 inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap hover:bg-primary/90 transition-colors"
-            >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                photo_camera
-              </span>
-              <span>Snap</span>
-            </button>
-          </div>
-
-          <div className="bg-surface-container-low border border-outline-variant rounded-DEFAULT p-gutter-sm flex items-center justify-between gap-gutter-sm">
-            <div className="flex items-center gap-gutter-sm min-w-0">
-              {capturedPhotoUrl ? (
-                <img
-                  src={capturedPhotoUrl}
-                  alt="Captured medicine packaging"
-                  className="w-11 h-11 rounded-DEFAULT object-cover shrink-0 border border-outline-variant"
-                />
-              ) : (
-                <div className="w-11 h-11 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    inventory_2
-                  </span>
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="font-label text-label-sm text-on-surface">Box Photo</p>
-                <p className="font-mono text-mono-sm text-on-surface-variant truncate">
-                  {snapStatus}
-                </p>
-              </div>
-            </div>
-            <span
-              className="material-symbols-outlined text-title-md text-primary shrink-0"
-              aria-hidden="true"
-            >
-              check_circle
-            </span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
-          {/* Medicine Identity Card */}
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
-            <label className="flex flex-col gap-gutter-xs">
+        <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
+          <div className="grid gap-gutter-sm sm:grid-cols-2">
+            <label className="flex flex-col gap-1 sm:col-span-2">
               <span className="font-label text-label-sm text-on-surface">
-                Generic Name &amp; Strength
+                Generic Name &amp; Strength *
               </span>
               <input
                 type="text"
                 required
                 value={medName}
-                onChange={(e) => setMedName(e.target.value)}
-                className="w-full min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
+                onChange={(event) => setMedName(event.target.value)}
+                placeholder="e.g. Amlodipine 5mg"
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus:bg-surface-container-lowest"
               />
             </label>
 
-            <label className="flex flex-col gap-gutter-xs">
+            <label className="flex flex-col gap-1 sm:col-span-2">
               <span className="font-label text-label-sm text-on-surface">
                 Brand Name (optional)
               </span>
               <input
                 type="text"
                 value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
+                onChange={(event) => setBrandName(event.target.value)}
                 placeholder="e.g. Norvasc, Biogesic"
-                className="w-full min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus:bg-surface-container-lowest"
               />
             </label>
 
-            <div className="grid grid-cols-2 gap-gutter-sm">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface">Dosage Form</span>
-                <select
-                  value={dosageForm}
-                  onChange={(e) => setDosageForm(e.target.value)}
-                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
-                >
-                  {DOSAGE_FORMS.map((form) => (
-                    <option key={form} value={form}>
-                      {form}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface">Packaging Unit</span>
-                <select
-                  value={packagingUnit}
-                  onChange={(e) => setPackagingUnit(e.target.value)}
-                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
-                >
-                  {PACKAGING_UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
-              <span className="font-label text-label-sm text-on-surface">Dispensing Class</span>
-              <div className="grid grid-cols-2 gap-gutter-xs">
-                {[
-                  { value: true, label: 'Rx Required' },
-                  { value: false, label: 'OTC' },
-                ].map((opt) => (
-                  <button
-                    key={String(opt.value)}
-                    type="button"
-                    onClick={() => setRxRequired(opt.value)}
-                    className={`min-h-[36px] px-gutter-sm rounded-DEFAULT font-label text-label-sm transition-colors ${
-                      rxRequired === opt.value
-                        ? 'bg-primary text-on-primary'
-                        : 'bg-surface-container text-on-surface'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface">Dosage Form</span>
+              <select
+                value={dosageForm}
+                onChange={(event) => setDosageForm(event.target.value)}
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-body text-body-md text-on-surface focus:border-primary"
+              >
+                {DOSAGE_FORMS.map((form) => (
+                  <option key={form} value={form}>
+                    {form}
+                  </option>
                 ))}
-              </div>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface">Packaging Unit</span>
+              <select
+                value={packagingUnit}
+                onChange={(event) => setPackagingUnit(event.target.value)}
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-body text-body-md text-on-surface focus:border-primary"
+              >
+                {PACKAGING_UNITS.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {unit}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-2">
+            <span className="font-label text-label-sm text-on-surface">Dispensing Class</span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { value: true, label: 'Rx Required' },
+                { value: false, label: 'OTC' },
+              ].map((opt) => (
+                <button
+                  key={String(opt.value)}
+                  type="button"
+                  onClick={() => setRxRequired(opt.value)}
+                  className={`min-h-[44px] rounded-md px-gutter-md font-label text-label-sm transition-colors ${
+                    rxRequired === opt.value
+                      ? 'bg-primary text-on-primary'
+                      : 'border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Pricing, Quantity & FEFO Card */}
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
-            <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-3">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface">Quantity *</span>
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  required
-                  value={stockCount}
-                  onChange={(e) => setStockCount(e.target.value)}
-                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface">Unit price (₱) *</span>
-                <input
-                  type="number"
-                  min={0.01}
-                  step={0.01}
-                  required
-                  value={unitPrice}
-                  onChange={(e) => setUnitPrice(e.target.value)}
-                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant money-amount text-mono-md text-on-surface"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface">Low Alert</span>
-                <input
-                  type="number"
-                  min={1}
-                  value={reorderThreshold}
-                  onChange={(e) => setReorderThreshold(e.target.value)}
-                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums"
-                />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface">FEFO Expiry</span>
-                <input
-                  type="date"
-                  value={expiryDate}
-                  onChange={(e) => setExpiryDate(e.target.value)}
-                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-sm text-on-surface">Batch / Lot #</span>
-                <input
-                  type="text"
-                  value={batchNumber}
-                  onChange={(e) => setBatchNumber(e.target.value)}
-                  placeholder="Optional"
-                  className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface"
-                />
-              </label>
-            </div>
+          <div className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface">Quantity *</span>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                required
+                value={stockCount}
+                onChange={(event) => setStockCount(event.target.value)}
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:bg-surface-container-lowest"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface">Unit price (₱) *</span>
+              <input
+                type="number"
+                min={0.01}
+                step={0.01}
+                required
+                value={unitPrice}
+                onChange={(event) => setUnitPrice(event.target.value)}
+                className="money-amount min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm text-mono-md text-on-surface focus:border-primary focus:bg-surface-container-lowest"
+              />
+            </label>
+            <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
+              <span className="font-label text-label-sm text-on-surface">Low Alert</span>
+              <input
+                type="number"
+                min={1}
+                value={reorderThreshold}
+                onChange={(event) => setReorderThreshold(event.target.value)}
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-mono text-mono-md text-on-surface tabular-nums focus:border-primary focus:bg-surface-container-lowest"
+              />
+            </label>
           </div>
 
-          {/* Dosage & Reminder Card */}
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
-            <label className="flex flex-col gap-gutter-xs">
+          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface">FEFO Expiry</span>
+              <input
+                type="date"
+                value={expiryDate}
+                onChange={(event) => setExpiryDate(event.target.value)}
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-mono text-mono-sm text-on-surface focus:border-primary"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface">Batch / Lot #</span>
+              <input
+                type="text"
+                value={batchNumber}
+                onChange={(event) => setBatchNumber(event.target.value)}
+                placeholder="Optional"
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-mono text-mono-sm text-on-surface focus:border-primary"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+            <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface">
                 Recommended Dosage (for Reminders) *
               </span>
@@ -400,50 +382,37 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
                 type="text"
                 required
                 value={dosage}
-                onChange={(e) => setDosage(e.target.value)}
-                className="w-full min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
+                onChange={(event) => setDosage(event.target.value)}
+                placeholder="e.g. 1 tab daily after breakfast"
+                className="min-h-[46px] w-full rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus:bg-surface-container-lowest"
               />
             </label>
-            <div className="flex flex-wrap gap-gutter-xs" aria-label="Dosage quick presets">
+            <div className="flex flex-wrap gap-2" aria-label="Dosage quick presets">
               {DOSAGE_PRESET_CHIPS.map((chip) => (
                 <button
                   key={chip}
                   type="button"
                   onClick={() => setDosage(chip)}
-                  className="min-h-[36px] px-gutter-sm py-gutter-xs rounded-DEFAULT bg-surface-container border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container-high transition-colors"
+                  className="min-h-[44px] rounded-full border border-outline-variant bg-surface-container-low px-gutter-md font-label text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container"
                 >
                   {chip}
                 </button>
               ))}
             </div>
-            <label className="flex items-center gap-gutter-sm bg-surface-container-low rounded-DEFAULT p-gutter-sm cursor-pointer min-h-[44px]">
+            <label className="flex min-h-[46px] cursor-pointer items-center gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low px-gutter-md">
               <input
                 type="checkbox"
                 checked={attachReminders}
-                onChange={(e) => setAttachReminders(e.target.checked)}
-                className="rounded-sm text-primary focus:ring-primary w-4 h-4"
+                onChange={(event) => setAttachReminders(event.target.checked)}
+                className="size-4 rounded-sm accent-primary"
               />
               <span className="font-body text-body-md text-on-surface">
                 Attach dosage to patient&apos;s reminder queue
               </span>
             </label>
           </div>
-
-          {publishError && (
-            <p role="alert" className="rounded-md bg-error-container px-gutter-md py-gutter-sm font-label text-label-sm text-on-error-container">
-              {publishError}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={uploading || publishing}
-            className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change disabled:opacity-60"
-          >
-            {uploading ? 'Uploading photo…' : publishing ? 'Publishing…' : 'Publish to Live Stock'}
-          </button>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 };

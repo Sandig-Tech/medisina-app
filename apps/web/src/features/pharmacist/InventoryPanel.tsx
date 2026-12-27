@@ -1,6 +1,10 @@
 import React from 'react';
-import { StockItem } from '../../store/medisinaStore';
+import { Minus, Package, PackagePlus, Plus, Search, X } from 'lucide-react';
+import type { StockItem } from '../../store/medisinaStore';
 import { SignedImage } from '../shared/SignedImage';
+import { StatusBadge } from '../shared/StatusBadge';
+import { EmptyState } from '../shared/EmptyState';
+import { CardSkeletonList } from '../shared/Skeleton';
 
 interface InventoryPanelProps {
   items: StockItem[];
@@ -11,7 +15,6 @@ interface InventoryPanelProps {
   onAdjustCount: (stockId: string, delta: number) => void;
 }
 
-/** Botica inventory with API-backed medicine search and quantity controls. */
 export const InventoryPanel: React.FC<InventoryPanelProps> = ({
   items,
   searchQuery,
@@ -20,163 +23,148 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
   onOpenAddStock,
   onAdjustCount,
 }) => (
-  <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+  <div role="tabpanel" className="flex flex-col gap-gutter-md">
     <div className="flex flex-wrap items-center gap-gutter-sm">
-      <button
-        type="button"
-        onClick={onOpenAddStock}
-        className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm whitespace-nowrap shrink-0 hover:bg-primary/90 transition-colors"
-      >
-        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-          add
-        </span>
-        <span>Add Stock</span>
-      </button>
-
-      <div className="relative flex-1 min-w-[160px] flex items-center">
-        <span
-          className="material-symbols-outlined text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
+      <div className="relative flex min-w-[200px] flex-1 items-center">
+        <Search
+          className="pointer-events-none absolute left-3.5 size-5 text-outline"
           aria-hidden="true"
-        >
-          search
-        </span>
+        />
         <input
           type="search"
           value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search generic or brand..."
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="Search generic or brand…"
           aria-label="Search inventory by generic or brand name"
-          className="w-full min-h-[44px] pl-9 pr-9 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface"
+          className="min-h-[48px] w-full rounded-md border border-outline-variant bg-surface-container-lowest pl-11 pr-12 font-body text-body-md text-on-surface transition-colors focus:border-primary"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => onSearchChange('')}
             aria-label="Clear inventory search"
-            className="absolute right-1 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT text-on-surface-variant hover:text-on-surface"
+            className="absolute right-1 grid size-11 place-items-center rounded-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
           >
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-              close
-            </span>
+            <X className="size-4" aria-hidden="true" />
           </button>
         )}
       </div>
+
+      <button
+        type="button"
+        onClick={onOpenAddStock}
+        className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-gutter-lg font-label text-label-md text-on-primary shadow-[var(--shadow-xs)] transition-colors hover:bg-primary-hover whitespace-nowrap"
+      >
+        <Plus className="size-5" aria-hidden="true" />
+        <span>Add Stock</span>
+      </button>
     </div>
 
     {loading ? (
-      <p role="status" className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
-        Searching your botica&apos;s inventory…
-      </p>
+      <CardSkeletonList count={4} label="Searching your botica's inventory…" />
     ) : items.length === 0 ? (
-      <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
-        <span
-          className="material-symbols-outlined text-headline-lg text-on-surface-variant"
-          aria-hidden="true"
-        >
-          inventory_2
-        </span>
-        <p className="font-headline text-title-md text-on-surface">
-          {searchQuery.trim() ? 'No matching stock items' : 'Your inventory is empty'}
-        </p>
-        <p className="font-body text-body-md text-on-surface-variant">
-          {searchQuery.trim()
-            ? 'Try a different medicine name or clear the search.'
-            : 'Add your first medicine to make it available to customers.'}
-        </p>
-      </div>
-    ) : (
-      <div className="grid grid-cols-1 gap-gutter-sm">
-        {items.map((item) => {
-          return (
-            <article
-              key={item.id}
-              className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm"
+      <EmptyState
+        icon={PackagePlus}
+        title={searchQuery.trim() ? 'No matching stock items' : 'Your inventory is empty'}
+        description={
+          searchQuery.trim()
+            ? 'Try a different medicine name or clear your search.'
+            : 'Add your first medicine with Picture-to-Stock to publish live availability.'
+        }
+        action={
+          !searchQuery.trim() ? (
+            <button
+              type="button"
+              onClick={onOpenAddStock}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary px-gutter-lg font-label text-label-sm text-on-primary hover:bg-primary-hover"
             >
-              <div className="flex items-start gap-gutter-sm min-w-0 flex-1">
-                {item.photoUrl ? (
-                  <SignedImage
-                    path={item.photoUrl}
-                    alt={item.medName}
-                    className="w-12 h-12 rounded-DEFAULT object-cover shrink-0 border border-outline-variant"
-                    fallback={
-                      <div className="w-12 h-12 rounded-DEFAULT bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
-                        <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                          image
-                        </span>
-                      </div>
-                    }
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                      inventory_2
-                    </span>
-                  </div>
-                )}
-
-                <div className="min-w-0 flex-1 flex flex-col gap-gutter-xs">
-                  <div className="flex flex-wrap items-center gap-gutter-xs">
-                    <span className="px-gutter-xs py-0.5 rounded-sm bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface">
-                      {item.stockCode}
-                    </span>
-                    <span
-                      className={`px-gutter-xs py-0.5 rounded-sm font-label text-label-sm ${
-                        item.status === 'confirmed'
-                          ? 'bg-primary text-on-primary'
-                          : 'bg-warning-container text-on-warning-container'
-                      }`}
-                    >
-                      {item.statusLabel}
-                    </span>
-                  </div>
-
-                  <h3 className="font-headline text-title-md text-on-surface truncate">
-                    {item.medName}
-                  </h3>
-
-                  <div className="flex flex-wrap items-center gap-gutter-sm">
-                    <span className="money-amount text-mono-md text-on-surface">
-                      ₱{item.basePrice.toFixed(2)}
-                    </span>
-                    <span className="font-body text-label-sm text-on-surface-variant truncate">
-                      {item.dosageForm ?? 'Tablet'} · {item.rxRequired ? 'Rx' : 'OTC'}
-                      {item.expiryDate ? ` · Exp ${item.expiryDate}` : ''}
-                    </span>
-                  </div>
+              <Plus className="size-4" aria-hidden="true" />
+              <span>Add first medicine</span>
+            </button>
+          ) : undefined
+        }
+      />
+    ) : (
+      <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-2">
+        {items.map((item) => (
+          <article
+            key={item.id}
+            className="card-surface flex flex-col justify-between gap-gutter-md p-gutter-md sm:p-gutter-lg"
+          >
+            <div className="flex min-w-0 items-start gap-gutter-sm">
+              {item.photoUrl ? (
+                <SignedImage
+                  path={item.photoUrl}
+                  alt={item.medName}
+                  className="size-14 shrink-0 rounded-md border border-outline-variant object-cover"
+                  fallback={
+                    <div className="grid size-14 shrink-0 place-items-center rounded-md bg-surface-container text-on-surface-variant">
+                      <Package className="size-6" aria-hidden="true" />
+                    </div>
+                  }
+                />
+              ) : (
+                <div className="grid size-14 shrink-0 place-items-center rounded-md bg-primary-container text-primary">
+                  <Package className="size-6" aria-hidden="true" />
                 </div>
+              )}
+
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-sm border border-outline-variant bg-surface-container px-1.5 py-0.5 font-mono text-mono-sm text-on-surface">
+                    {item.stockCode}
+                  </span>
+                  <StatusBadge tone={item.status === 'confirmed' ? 'success' : 'warning'}>
+                    {item.statusLabel}
+                  </StatusBadge>
+                </div>
+
+                <h3 className="truncate font-headline text-title-md text-on-surface">
+                  {item.medName}
+                </h3>
+
+                <p className="truncate font-body text-label-sm text-on-surface-variant">
+                  {item.dosageForm ?? 'Tablet'} · {item.rxRequired ? 'Rx' : 'OTC'}
+                  {item.expiryDate ? ` · Exp ${item.expiryDate}` : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-gutter-md border-t border-outline-variant pt-gutter-sm">
+              <div>
+                <p className="font-body text-xs text-on-surface-variant">Unit price</p>
+                <p className="money-amount text-title-md text-primary">
+                  ₱{item.basePrice.toFixed(2)}
+                </p>
               </div>
 
               <div
-                className="flex items-center gap-gutter-xs shrink-0 bg-surface-container-low border border-outline-variant rounded-md p-1"
+                className="flex items-center gap-1 rounded-md border border-outline-variant bg-surface-container-low p-1"
                 aria-label={`Quantity stepper for ${item.medName}`}
               >
                 <button
                   type="button"
                   onClick={() => onAdjustCount(item.id, -1)}
                   aria-label={`Decrease ${item.medName} stock`}
-                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container"
+                  className="grid size-11 place-items-center rounded-sm border border-outline-variant bg-surface-container-lowest text-on-surface transition-colors hover:bg-surface-container"
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    remove
-                  </span>
+                  <Minus className="size-4" aria-hidden="true" />
                 </button>
-                <span className="min-w-[32px] text-center font-mono text-mono-md text-on-surface tabular-nums">
+                <span className="min-w-[40px] text-center font-mono text-mono-md text-on-surface tabular-nums">
                   {item.stockCount}
                 </span>
                 <button
                   type="button"
                   onClick={() => onAdjustCount(item.id, 1)}
                   aria-label={`Increase ${item.medName} stock`}
-                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT bg-primary text-on-primary hover:bg-primary/90 transition-colors"
+                  className="grid size-11 place-items-center rounded-sm bg-primary text-on-primary transition-colors hover:bg-primary-hover"
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    add
-                  </span>
+                  <Plus className="size-4" aria-hidden="true" />
                 </button>
               </div>
-            </article>
-          );
-        })}
+            </div>
+          </article>
+        ))}
       </div>
     )}
   </div>

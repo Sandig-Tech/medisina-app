@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
-import { SortOrder } from './types';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
+import type { SortOrder } from './types';
 
 interface StatusOption<T extends string> {
   value: T;
@@ -19,7 +20,7 @@ interface SearchFilterBarProps<T extends string> {
   statusOptions: readonly StatusOption<T>[];
 }
 
-/** Unified search input with an embedded right-side filter popover (Sort + Status). */
+/** Unified search input with an accessible right-side filter popover (Sort + Status). */
 export function SearchFilterBar<T extends string>({
   query,
   onQueryChange,
@@ -39,13 +40,13 @@ export function SearchFilterBar<T extends string>({
 
   useEffect(() => {
     if (!isFilterOpen) return;
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsFilterOpen(false);
       }
     };
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFilterOpen(false);
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsFilterOpen(false);
     };
     document.addEventListener('mousedown', handleOutsideClick);
     window.addEventListener('keydown', handleEscape);
@@ -58,21 +59,19 @@ export function SearchFilterBar<T extends string>({
   return (
     <div ref={containerRef} className="relative w-full">
       <div className="relative flex items-center">
-        <span
-          className="material-symbols-outlined text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
+        <Search
+          className="pointer-events-none absolute left-3.5 size-5 text-outline"
           aria-hidden="true"
-        >
-          search
-        </span>
+        />
         <input
           type="search"
           value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
+          onChange={(event) => onQueryChange(event.target.value)}
           placeholder={placeholder}
           aria-label={ariaLabel}
-          className={`w-full min-h-[44px] pl-9 ${
-            query ? 'pr-20' : 'pr-12'
-          } rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface`}
+          className={`min-h-[48px] w-full rounded-md border border-outline-variant bg-surface-container-lowest pl-11 ${
+            query ? 'pr-24' : 'pr-14'
+          } font-body text-body-md text-on-surface transition-colors focus:border-primary`}
         />
         <div className="absolute right-1 flex items-center gap-0.5">
           {query && (
@@ -80,11 +79,9 @@ export function SearchFilterBar<T extends string>({
               type="button"
               onClick={() => onQueryChange('')}
               aria-label="Clear search"
-              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT text-on-surface-variant hover:text-on-surface"
+              className="grid size-11 place-items-center rounded-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                close
-              </span>
+              <X className="size-4" aria-hidden="true" />
             </button>
           )}
           <button
@@ -92,18 +89,16 @@ export function SearchFilterBar<T extends string>({
             aria-expanded={isFilterOpen}
             aria-label="Toggle sort and status filters"
             onClick={() => setIsFilterOpen((prev) => !prev)}
-            className={`relative min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT transition-colors ${
+            className={`relative grid size-11 place-items-center rounded-md transition-colors ${
               isFilterOpen || hasActiveFilter
                 ? 'bg-primary text-on-primary'
-                : 'text-on-surface-variant hover:bg-surface-container'
+                : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-              tune
-            </span>
+            <SlidersHorizontal className="size-4" aria-hidden="true" />
             {hasActiveFilter && !isFilterOpen && (
               <span
-                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-warning-container border border-primary"
+                className="absolute right-2 top-2 size-2 rounded-full bg-warning-container ring-1 ring-primary"
                 aria-hidden="true"
               />
             )}
@@ -115,17 +110,19 @@ export function SearchFilterBar<T extends string>({
         <div
           role="region"
           aria-label="Sort and status filters"
-          className="absolute right-0 top-[calc(100%+6px)] z-20 w-72 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-lg flex flex-col gap-gutter-sm"
+          className="animate-fade-up absolute right-0 top-[calc(100%+8px)] z-20 flex w-72 flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md shadow-[var(--shadow-elevated)]"
         >
-          <div className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-sm text-on-surface-variant">Sort Order</span>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-label text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+              Sort order
+            </span>
             <div className="grid grid-cols-2 gap-gutter-xs">
               {(['latest', 'oldest'] as const).map((order) => (
                 <button
                   key={order}
                   type="button"
                   onClick={() => onSortChange(order)}
-                  className={`min-h-[36px] px-gutter-sm rounded-DEFAULT font-label text-label-sm capitalize transition-colors ${
+                  className={`min-h-[44px] rounded-md font-label text-label-sm capitalize transition-colors ${
                     sortOrder === order
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
@@ -137,15 +134,17 @@ export function SearchFilterBar<T extends string>({
             </div>
           </div>
 
-          <div className="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
-            <span className="font-label text-label-sm text-on-surface-variant">Status</span>
+          <div className="flex flex-col gap-1.5 border-t border-outline-variant pt-gutter-sm">
+            <span className="font-label text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+              Status
+            </span>
             <div className="flex flex-wrap gap-gutter-xs">
               {statusOptions.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
                   onClick={() => onStatusChange(opt.value)}
-                  className={`min-h-[36px] px-gutter-sm rounded-DEFAULT font-label text-label-sm transition-colors ${
+                  className={`min-h-[44px] rounded-md px-gutter-md font-label text-label-sm transition-colors ${
                     statusFilter === opt.value
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container text-on-surface hover:bg-surface-container-high'

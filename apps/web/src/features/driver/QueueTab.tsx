@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  MapPin,
+  Package,
+  Pill,
+  RotateCcw,
+} from 'lucide-react';
 import type { DriverQueueTicket } from '../../store/medisinaStore';
+import { StatusBadge } from '../shared/StatusBadge';
+import { EmptyState } from '../shared/EmptyState';
 
 type QueueFilter = 'all' | 'available' | 'active';
 
@@ -13,10 +22,10 @@ interface QueueTabProps {
   onOpenRun: () => void;
 }
 
-const FILTER_EMPTY_STATES: Record<QueueFilter, string> = {
-  all: 'No deliveries to show.',
-  available: 'No available pickups right now.',
-  active: 'You have no active runs.',
+const FILTER_EMPTY_STATES: Record<QueueFilter, { title: string; desc: string }> = {
+  all: { title: 'No jobs right now', desc: 'Verified botica orders will pop up here when ready.' },
+  available: { title: 'No new pickup requests', desc: 'Stay online — new deliveries appear automatically.' },
+  active: { title: 'No active deliveries', desc: 'Tap Accept Job on an open ticket to begin.' },
 };
 
 export const QueueTab: React.FC<QueueTabProps> = ({
@@ -36,9 +45,7 @@ export const QueueTab: React.FC<QueueTabProps> = ({
     () =>
       [...driverQueue]
         .sort((left, right) => Number(left.accepted) - Number(right.accepted))
-        .filter((ticket) =>
-          filter === 'all' || ticket.accepted === (filter === 'active')
-        ),
+        .filter((ticket) => filter === 'all' || ticket.accepted === (filter === 'active')),
     [driverQueue, filter]
   );
 
@@ -46,7 +53,7 @@ export const QueueTab: React.FC<QueueTabProps> = ({
     setPendingTicketId(ticket.id);
     try {
       if (await onAccept(ticket.id)) {
-        onToast(`${ticket.orderNumber} added to your route.`);
+        onToast(`${ticket.orderNumber} accepted — ready for pickup!`);
       }
     } finally {
       setPendingTicketId(null);
@@ -57,7 +64,7 @@ export const QueueTab: React.FC<QueueTabProps> = ({
     setPendingTicketId(ticket.id);
     try {
       if (await onDecline(ticket.id)) {
-        onToast(`${ticket.orderNumber} declined and removed from your queue.`);
+        onToast(`${ticket.orderNumber} declined.`);
       }
     } finally {
       setPendingTicketId(null);
@@ -65,26 +72,27 @@ export const QueueTab: React.FC<QueueTabProps> = ({
   };
 
   return (
-    <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+    <div role="tabpanel" className="flex flex-col gap-gutter-md">
+      {/* Grab / Foodpanda-style Job Filter Strip */}
       <div
-        className="grid grid-cols-3 gap-gutter-xs rounded-md border border-outline-variant bg-surface-container p-gutter-xs"
+        className="grid grid-cols-3 gap-1 rounded-xl border border-outline-variant bg-surface-container p-1"
         role="group"
         aria-label="Filter delivery queue"
       >
         {([
           ['all', `All (${driverQueue.length})`],
-          ['available', `Available (${availableCount})`],
-          ['active', `My runs (${activeCount})`],
+          ['available', `New Jobs (${availableCount})`],
+          ['active', `My Jobs (${activeCount})`],
         ] as const).map(([value, label]) => (
           <button
             key={value}
             type="button"
             aria-pressed={filter === value}
             onClick={() => setFilter(value)}
-            className={`min-h-[42px] rounded-DEFAULT px-gutter-xs font-label text-label-sm transition-colors ${
+            className={`min-h-[46px] rounded-lg px-1 font-label text-xs font-bold transition-colors sm:text-label-sm ${
               filter === value
-                ? 'bg-primary text-on-primary'
-                : 'text-on-surface-variant hover:bg-surface-container-lowest'
+                ? 'bg-surface-container-lowest text-primary shadow-[var(--shadow-xs)]'
+                : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             {label}
@@ -93,146 +101,155 @@ export const QueueTab: React.FC<QueueTabProps> = ({
       </div>
 
       {visibleTickets.length === 0 ? (
-        <div className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-lg text-center">
-          <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
-            inventory_2
-          </span>
-          <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">
-            {FILTER_EMPTY_STATES[filter]}
-          </p>
-        </div>
+        <EmptyState
+          icon={Package}
+          title={FILTER_EMPTY_STATES[filter].title}
+          description={FILTER_EMPTY_STATES[filter].desc}
+        />
       ) : (
         visibleTickets.map((ticket) => {
           const isPending = pendingTicketId === ticket.id;
           return (
             <article
               key={ticket.id}
-              className="flex flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-lg"
+              className={`card-surface overflow-hidden ${
+                !ticket.accepted ? 'border-secondary/40' : 'border-primary/35'
+              }`}
             >
-              <header className="flex items-start justify-between gap-gutter-sm">
-                <h3 className="min-w-0 font-headline text-title-md text-on-surface">
-                  {ticket.orderNumber}
-                </h3>
-                <span
-                  className={`inline-flex shrink-0 items-center gap-gutter-xs rounded-DEFAULT px-gutter-sm py-gutter-xs font-label text-label-sm ${
-                    ticket.accepted
-                      ? 'bg-primary-container text-on-primary-container'
-                      : 'bg-success-container text-on-success-container'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                    {ticket.accepted ? 'check_circle' : 'schedule'}
+              {/* Top Job Banner: Status + Big Bold Order/COD Total */}
+              <header
+                className={`flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-sm ${
+                  ticket.accepted ? 'bg-primary-container/60' : 'bg-success-container/60'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <StatusBadge
+                    tone={ticket.accepted ? 'primary' : 'success'}
+                    icon={ticket.accepted ? CheckCircle2 : undefined}
+                  >
+                    {ticket.accepted ? 'ACTIVE JOB' : 'NEW JOB'}
+                  </StatusBadge>
+                  <span className="truncate font-mono text-mono-sm text-on-surface">
+                    {ticket.orderNumber}
                   </span>
-                  {ticket.accepted ? 'Accepted' : 'Available'}
+                </div>
+                <span className="shrink-0 money-amount text-headline-md text-on-surface">
+                  ₱{ticket.totalPrice.toFixed(2)}
                 </span>
               </header>
 
-              <div className="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-md">
-                <div className="flex items-start gap-gutter-sm">
-                  <span className="material-symbols-outlined mt-0.5 text-primary" aria-hidden="true">
-                    storefront
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-label text-label-sm text-on-surface-variant">Pickup</p>
-                    <p className="font-body text-body-md text-on-surface">{ticket.pickupName}</p>
-                    {ticket.pickupAddress && (
-                      <p className="font-body text-label-sm text-on-surface-variant">
-                        {ticket.pickupAddress}
+              {/* Grab/Foodpanda-style Vertical Route Timeline */}
+              <div className="flex flex-col gap-gutter-md p-gutter-lg">
+                <div className="relative flex flex-col gap-gutter-md">
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-7 left-[11px] top-6 border-l-2 border-dashed border-outline-variant"
+                  />
+                  <div className="relative flex items-start gap-3">
+                    <span className="mt-1 grid size-6 shrink-0 place-items-center rounded-full bg-primary-container ring-4 ring-surface-container-lowest">
+                      <span className="size-2.5 rounded-full bg-primary" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-label text-xs font-bold uppercase tracking-wider text-primary">
+                        Pick up
                       </p>
-                    )}
+                      <p className="font-headline text-title-md text-on-surface">
+                        {ticket.pickupName}
+                      </p>
+                      {ticket.pickupAddress && (
+                        <p className="font-body text-label-sm text-on-surface-variant">
+                          {ticket.pickupAddress}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="relative flex items-start gap-3">
+                    <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-secondary-container text-secondary ring-4 ring-surface-container-lowest">
+                      <MapPin className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-label text-xs font-bold uppercase tracking-wider text-secondary">
+                        Drop off · {ticket.patientName}
+                      </p>
+                      <p className="font-headline text-title-md text-on-surface">
+                        {ticket.dropoffAddress}
+                      </p>
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-start gap-gutter-sm">
-                  <span className="material-symbols-outlined mt-0.5 text-primary" aria-hidden="true">
-                    location_on
+
+                {/* Package summary */}
+                <div className="flex items-center gap-2 rounded-lg border border-outline-variant/70 bg-surface-container-low px-gutter-md py-2.5">
+                  <Pill className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span className="truncate font-body text-body-md text-on-surface">
+                    {ticket.medSummary}
                   </span>
-                  <div className="min-w-0">
-                    <p className="font-label text-label-sm text-on-surface-variant">Drop-off</p>
-                    <p className="font-body text-body-md text-on-surface">
-                      {ticket.dropoffAddress}
-                    </p>
-                    <p className="font-body text-label-sm text-on-surface-variant">
-                      {ticket.patientName}
-                    </p>
-                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-start gap-gutter-sm border-t border-outline-variant pt-gutter-md">
-                <span className="material-symbols-outlined text-primary" aria-hidden="true">
-                  medication
-                </span>
-                <div className="min-w-0">
-                  <p className="font-label text-label-sm text-on-surface-variant">Medicine</p>
-                  <p className="font-body text-body-md text-on-surface">{ticket.medSummary}</p>
-                </div>
-              </div>
-
-              <div className="flex items-end justify-between gap-gutter-md border-t border-outline-variant pt-gutter-md">
-                <span className="font-label text-label-sm text-on-surface-variant">Order total</span>
-                <span className="money-amount text-headline-md text-primary">
-                  ₱{ticket.totalPrice.toFixed(2)}
-                </span>
-              </div>
-
-              {!ticket.accepted ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => void acceptTicket(ticket)}
-                    aria-label={`Accept ${ticket.orderNumber}`}
-                    className="min-h-[48px] w-full rounded-md bg-primary font-label text-label-lg text-on-primary transition-colors hover:bg-primary-container disabled:opacity-60"
-                  >
-                    {isPending ? 'Accepting…' : 'Accept Pickup'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => void declineTicket(ticket)}
-                    className="min-h-[48px] w-full rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-lg text-primary transition-colors hover:bg-surface-container-low disabled:opacity-60"
-                  >
-                    Decline
-                  </button>
-                </>
-              ) : (
-                <div className={`grid gap-gutter-sm ${ticket.deliveryStep === 1 ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'}`}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onActivate(ticket.id);
-                      onToast(`${ticket.orderNumber} selected. Opening Active trip.`);
-                    }}
-                    className="min-h-[48px] rounded-md bg-secondary px-gutter-sm font-label text-label-md text-on-secondary transition-colors hover:bg-secondary/90"
-                  >
-                    Start Active Run
-                  </button>
-                  {ticket.deliveryStep === 1 && (
+                {/* One-Handed Grab/Foodpanda Action Buttons */}
+                {!ticket.accepted ? (
+                  <div className="flex flex-col gap-2">
                     <button
                       type="button"
-                      onClick={() => onWithdraw(ticket.id)}
-                      aria-label={`Withdraw ${ticket.orderNumber}`}
-                      className="inline-flex min-h-[48px] items-center justify-center gap-gutter-xs rounded-md border border-error px-gutter-sm font-label text-label-sm text-error"
+                      disabled={isPending}
+                      onClick={() => void acceptTicket(ticket)}
+                      aria-label={`Accept ${ticket.orderNumber}`}
+                      className="min-h-[54px] w-full rounded-xl bg-secondary font-headline text-title-md text-on-secondary shadow-[var(--shadow-xs)] transition-colors hover:bg-secondary-hover disabled:opacity-60"
                     >
-                      <span className="material-symbols-outlined" aria-hidden="true">
-                        assignment_return
-                      </span>
-                      Withdraw
+                      {isPending ? 'Accepting…' : 'Accept Job'}
                     </button>
-                  )}
-                </div>
-              )}
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => void declineTicket(ticket)}
+                      className="min-h-[46px] w-full rounded-xl border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface-variant transition-colors hover:bg-surface-container disabled:opacity-60"
+                    >
+                      Decline
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className={`grid gap-gutter-sm ${
+                      ticket.deliveryStep === 1 ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onActivate(ticket.id);
+                        onToast(`Opening trip ${ticket.orderNumber}.`);
+                      }}
+                      className="min-h-[54px] rounded-xl bg-primary px-gutter-md font-headline text-title-md text-on-primary shadow-[var(--shadow-xs)] transition-colors hover:bg-primary-hover"
+                    >
+                      Open Active Trip
+                    </button>
+                    {ticket.deliveryStep === 1 && (
+                      <button
+                        type="button"
+                        onClick={() => onWithdraw(ticket.id)}
+                        aria-label={`Withdraw ${ticket.orderNumber}`}
+                        className="inline-flex min-h-[54px] items-center justify-center gap-1.5 rounded-xl border border-error/40 bg-error-container/50 px-gutter-md font-label text-label-sm text-error transition-colors hover:bg-error-container"
+                      >
+                        <RotateCcw className="size-4" aria-hidden="true" />
+                        <span>Cancel</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </article>
           );
         })
       )}
+
       {activeCount > 0 && (
         <button
           type="button"
           onClick={onOpenRun}
-          className="min-h-[44px] rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-sm text-primary"
+          className="min-h-[48px] rounded-xl border border-primary/25 bg-primary-container/60 font-label text-label-md text-primary transition-colors hover:bg-primary-container"
         >
-          Open Active trip
+          Go to Active Trip
         </button>
       )}
     </div>

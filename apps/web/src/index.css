@@ -1,52 +1,67 @@
 @import "tailwindcss";
 
 @theme {
-  /* Colors */
-  --color-primary: #3157D5;
+  /* Colors — Unified Botanical Green & Fresh Mint wellness scheme */
+  --color-primary: #138053;
+  --color-primary-hover: #0E6943;
   --color-on-primary: #FFFFFF;
-  --color-primary-container: #DFE6FF;
-  --color-on-primary-container: #17327F;
+  --color-primary-container: #DCF3E8;
+  --color-on-primary-container: #094029;
 
-  --color-secondary: #146B4C;
+  --color-secondary: #0F766E;
+  --color-secondary-hover: #0C5E58;
   --color-on-secondary: #FFFFFF;
-  --color-secondary-container: #A0F0C9;
-  --color-on-secondary-container: #002114;
+  --color-secondary-container: #D3F2EE;
+  --color-on-secondary-container: #083D39;
+
+  /* Fresh Forest / Leaf Green accent (unifies hero, reminders, badges) */
+  --color-accent: #167C46;
+  --color-accent-hover: #106036;
+  --color-on-accent: #FFFFFF;
+  --color-accent-container: #D9F4E2;
+  --color-on-accent-container: #0A4627;
+
+  /* Calm Jade Info */
+  --color-info: #0F766E;
+  --color-info-container: #DAF2F0;
+  --color-on-info-container: #09423E;
 
   --color-tertiary: #2C4F17;
   --color-on-tertiary: #FFFFFF;
   --color-tertiary-container: #C4EFA5;
   --color-on-tertiary-container: #092100;
 
-  --color-error: #BA1A1A;
+  --color-error: #B42318;
+  --color-error-hover: #912018;
   --color-on-error: #FFFFFF;
-  --color-error-container: #FFDAD6;
-  --color-on-error-container: #410002;
+  --color-error-container: #FEE4E2;
+  --color-on-error-container: #7A271A;
 
   --color-warning: #92400E;
   --color-on-warning: #FFFFFF;
   --color-warning-container: #FEF3C7;
-  --color-on-warning-container: #451A03;
+  --color-on-warning-container: #78350F;
 
-  --color-success: #146B4C;
+  --color-success: #138053;
   --color-on-success: #FFFFFF;
-  --color-success-container: #A0F0C9;
-  --color-on-success-container: #002114;
+  --color-success-container: #DCF3E8;
+  --color-on-success-container: #094029;
 
-  --color-background: #FBF9F6;
-  --color-on-background: #1B1C1A;
-  --color-surface: #FBF9F6;
+  --color-background: #F2F8F5;
+  --color-on-background: #13201B;
+  --color-surface: #F2F8F5;
   --color-surface-container-lowest: #FFFFFF;
-  --color-surface-container-low: #F5F3F0;
-  --color-surface-container: #EFEEEB;
-  --color-surface-container-high: #EAE8E5;
-  --color-surface-container-highest: #E4E2DF;
-  --color-on-surface: #1B1C1A;
-  --color-surface-variant: #E4E9F4;
-  --color-on-surface-variant: #454B5B;
-  --color-outline: #747B8D;
-  --color-outline-variant: #D0D6E2;
-  --color-inverse-surface: #30312F;
-  --color-inverse-on-surface: #F2F0ED;
+  --color-surface-container-low: #F5F9F7;
+  --color-surface-container: #EBF3EF;
+  --color-surface-container-high: #E0ECE6;
+  --color-surface-container-highest: #D4E4DC;
+  --color-on-surface: #13201B;
+  --color-surface-variant: #E1EFE8;
+  --color-on-surface-variant: #445950;
+  --color-outline: #647B70;
+  --color-outline-variant: #D5E4DC;
+  --color-inverse-surface: #13221C;
+  --color-inverse-on-surface: #F3FAF6;
 
   /* Spacing */
   --spacing-gutter-xs: 4px;
@@ -57,40 +72,46 @@
   --spacing-section: 32px;
   --spacing-page-margin: 16px;
 
-  /* Radii */
-  --radius-sm: 4px;
-  --radius-DEFAULT: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* Radii — soft, approachable modern wellness geometry */
+  --radius-sm: 8px;
+  --radius-DEFAULT: 12px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
 
-  /* Fonts */
-  --font-display: "Outfit", sans-serif;
-  --font-headline: "Outfit", sans-serif;
-  --font-title: "Outfit", sans-serif;
-  --font-body: "DM Sans", sans-serif;
-  --font-label: "DM Sans", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  /* Elevation — airy diffused depth */
+  --shadow-xs: 0 1px 2px rgba(15, 58, 39, 0.04);
+  --shadow-card: 0 4px 18px -4px rgba(15, 58, 39, 0.07), 0 1px 3px rgba(15, 58, 39, 0.04);
+  --shadow-elevated: 0 14px 32px -8px rgba(15, 58, 39, 0.14), 0 4px 12px -4px rgba(15, 58, 39, 0.06);
+  --shadow-sheet: 0 24px 56px -14px rgba(15, 58, 39, 0.22);
 
-  /* Type Scale */
-  --text-display-md: 32px;
-  --text-display-md--line-height: 38px;
+  /* Fonts — accessible healthcare pairing */
+  --font-display: "Lexend", system-ui, -apple-system, sans-serif;
+  --font-headline: "Lexend", system-ui, -apple-system, sans-serif;
+  --font-title: "Lexend", system-ui, -apple-system, sans-serif;
+  --font-body: "Source Sans 3", system-ui, -apple-system, sans-serif;
+  --font-label: "Source Sans 3", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Type Scale — strict >=12px floor */
+  --text-display-md: 30px;
+  --text-display-md--line-height: 36px;
   --text-display-md--letter-spacing: -0.5px;
   --text-display-md--font-weight: 700;
 
   --text-headline-lg: 24px;
   --text-headline-lg--line-height: 30px;
-  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg--letter-spacing: -0.35px;
   --text-headline-lg--font-weight: 700;
 
   --text-headline-md: 20px;
   --text-headline-md--line-height: 26px;
-  --text-headline-md--letter-spacing: -0.15px;
+  --text-headline-md--letter-spacing: -0.2px;
   --text-headline-md--font-weight: 600;
 
   --text-title-md: 16px;
   --text-title-md--line-height: 22px;
-  --text-title-md--letter-spacing: 0px;
+  --text-title-md--letter-spacing: -0.05px;
   --text-title-md--font-weight: 600;
 
   --text-body-lg: 16px;
@@ -98,39 +119,44 @@
   --text-body-lg--letter-spacing: 0px;
   --text-body-lg--font-weight: 400;
 
-  --text-body-md: 14px;
-  --text-body-md--line-height: 20px;
+  --text-body-md: 15px;
+  --text-body-md--line-height: 22px;
   --text-body-md--letter-spacing: 0px;
   --text-body-md--font-weight: 400;
 
-  --text-label-lg: 14px;
-  --text-label-lg--line-height: 18px;
-  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg: 15px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0.05px;
   --text-label-lg--font-weight: 600;
 
-  --text-label-sm: 12px;
-  --text-label-sm--line-height: 16px;
-  --text-label-sm--letter-spacing: 0.2px;
+  --text-label-md: 14px;
+  --text-label-md--line-height: 18px;
+  --text-label-md--letter-spacing: 0.05px;
+  --text-label-md--font-weight: 600;
+
+  --text-label-sm: 13px;
+  --text-label-sm--line-height: 18px;
+  --text-label-sm--letter-spacing: 0.1px;
   --text-label-sm--font-weight: 600;
 
   --text-mono-md: 14px;
   --text-mono-md--line-height: 20px;
   --text-mono-md--letter-spacing: 0px;
-  --text-mono-md--font-weight: 500;
+  --text-mono-md--font-weight: 600;
 
   --text-mono-sm: 12px;
   --text-mono-sm--line-height: 16px;
-  --text-mono-sm--letter-spacing: 0.2px;
+  --text-mono-sm--letter-spacing: 0.15px;
   --text-mono-sm--font-weight: 500;
 
   /* Motion */
-  --transition-duration-state-change: 100ms;
+  --transition-duration-state-change: 150ms;
   --transition-duration-surface-enter: 200ms;
   --transition-duration-surface-exit: 150ms;
 
-  --ease-state-change: ease-out;
+  --ease-state-change: cubic-bezier(0.2, 0, 0, 1);
   --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
-  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+  --ease-surface-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
 .money-amount {
@@ -139,39 +165,132 @@
   font-weight: 600;
 }
 
+.card-surface {
+  background-color: var(--color-surface-container-lowest);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* Signature Green Wellness Surfaces */
+.hero-sunrise {
+  background: linear-gradient(135deg, #1E9A64 0%, #116D47 58%, #0C4F34 100%);
+}
+
+.cta-mint-pill {
+  background: linear-gradient(90deg, #0E6943 0%, #1E9E66 100%);
+}
+
+.editorial-dark-band {
+  background: linear-gradient(135deg, #0F231A 0%, #143225 65%, #173B2B 100%);
+}
+
+.sage-section-band {
+  background-color: #E7F3EC;
+}
+
+.privacy-mint-card {
+  background: linear-gradient(125deg, #DDF5E9 0%, #F2FAF6 60%, #E0F5EB 100%);
+}
+
+.glass-orb {
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0%, rgba(168, 232, 200, 0.72) 38%, rgba(19, 128, 83, 0.58) 72%, rgba(9, 64, 41, 0.65) 100%);
+  box-shadow:
+    inset 0 6px 14px rgba(255, 255, 255, 0.85),
+    inset 0 -8px 18px rgba(9, 64, 41, 0.35),
+    0 14px 28px -8px rgba(19, 128, 83, 0.35);
+}
+
 @layer base {
-  .material-symbols-outlined {
-    display: inline-block;
-    width: 1em;
-    height: 1em;
-    line-height: 1 !important;
-    box-sizing: content-box;
-    overflow: hidden;
-    white-space: nowrap;
-    direction: ltr;
-    vertical-align: middle;
-    user-select: none;
+  html {
+    background: linear-gradient(180deg, #E8F6EF 0%, #F2F8F5 360px, #F6FAF8 100%);
+    background-attachment: fixed;
+    color: var(--color-on-surface);
+    -webkit-tap-highlight-color: transparent;
   }
 
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   [role="tab"],
-  [role="switch"] {
+  [role="switch"],
+  select:not(:disabled) {
     cursor: pointer;
   }
 
   button:focus-visible,
+  a:focus-visible,
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-outline);
+  }
+
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
+@keyframes medisina-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes medisina-shimmer {
+  0% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes medisina-indeterminate {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(0%) scaleX(0.6);
+  }
+  100% {
+    transform: translateX(100%) scaleX(0.35);
+  }
+}
+
+.animate-fade-up {
+  animation: medisina-fade-up var(--transition-duration-surface-enter) var(--ease-surface-enter);
+}
+
+.loading-bar-indicator {
+  animation: medisina-indeterminate 1.25s ease-in-out infinite;
+  transform-origin: left center;
+}
+
+.skeleton-pulse {
+  animation: medisina-shimmer 1.4s ease-in-out infinite;
+  background-color: var(--color-surface-container-high);
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

@@ -1,7 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { ResetaOrder, StockPing } from '../../store/medisinaStore';
-import { SearchFilterBar } from './SearchFilterBar';
 import {
+  FileText,
+  Inbox,
+  MessageSquare,
+  MessageSquareText,
+  PackageSearch,
+} from 'lucide-react';
+import type { ResetaOrder, StockPing } from '../../store/medisinaStore';
+import { SearchFilterBar } from './SearchFilterBar';
+import { StatusBadge } from '../shared/StatusBadge';
+import { EmptyState } from '../shared/EmptyState';
+import type {
   ActiveCustomerChat,
   OrdersSubTab,
   PreOrderStatusFilter,
@@ -13,6 +22,8 @@ interface OrdersPanelProps {
   preOrders: ResetaOrder[];
   stockRequests: StockPing[];
   smsFallbackActive: boolean;
+  /** When controlled by the parent flattened tab strip, hides the internal sub-tab switcher. */
+  activeSubTab?: OrdersSubTab;
   onRespondToPing: (pingId: string, action: 'confirmed' | 'passed') => void;
   onOpenChat: (chat: ActiveCustomerChat) => void;
   onViewPrescription: (orderId: string) => void;
@@ -33,17 +44,18 @@ const STOCK_REQUEST_STATUS_OPTIONS = [
   { value: 'unconfirmed', label: 'Unconfirmed' },
 ] as const;
 
-/** Segmented Pre-Orders and Stock Requests feed with shared search, sort, and status filter UX. */
 export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   preOrders,
   stockRequests,
   smsFallbackActive,
+  activeSubTab,
   onRespondToPing,
   onOpenChat,
   onViewPrescription,
   onNotify,
 }) => {
-  const [subTab, setSubTab] = useState<OrdersSubTab>('preorders');
+  const [internalSubTab, setInternalSubTab] = useState<OrdersSubTab>('preorders');
+  const subTab = activeSubTab ?? internalSubTab;
 
   const [preOrderQuery, setPreOrderQuery] = useState('');
   const [preOrderSort, setPreOrderSort] = useState<SortOrder>('latest');
@@ -54,12 +66,12 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const [requestStatus, setRequestStatus] = useState<StockRequestStatusFilter>('all');
 
   const pendingPreOrdersCount = useMemo(
-    () => preOrders.filter((o) => o.rxStatus === 'needs_verification').length,
+    () => preOrders.filter((order) => order.rxStatus === 'needs_verification').length,
     [preOrders]
   );
 
   const pendingRequestsCount = useMemo(
-    () => stockRequests.filter((p) => p.status === 'pending').length,
+    () => stockRequests.filter((ping) => ping.status === 'pending').length,
     [stockRequests]
   );
 
@@ -102,48 +114,48 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   }, [stockRequests, requestQuery, requestStatus, requestSort]);
 
   return (
-    <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
-      {/* SECTION: Orders Sub-Tabs (Pre-Orders vs Stock Requests) */}
-      <div
-        role="tablist"
-        aria-label="Order queues"
-        className="grid grid-cols-2 gap-gutter-xs p-gutter-xs bg-surface-container rounded-md border border-outline-variant"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'preorders'}
-          onClick={() => setSubTab('preorders')}
-          className={`min-h-[40px] px-gutter-sm rounded-DEFAULT font-label text-label-sm whitespace-nowrap transition-colors ${
-            subTab === 'preorders'
-              ? 'bg-primary text-on-primary'
-              : 'text-on-surface-variant hover:text-on-surface'
-          }`}
+    <div role="tabpanel" className="flex flex-col gap-gutter-md">
+      {!activeSubTab && (
+        <div
+          role="tablist"
+          aria-label="Order queues"
+          className="grid grid-cols-2 gap-1 rounded-lg border border-outline-variant bg-surface-container p-1"
         >
-          Pre-Orders ({pendingPreOrdersCount})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'requests'}
-          onClick={() => setSubTab('requests')}
-          className={`min-h-[40px] px-gutter-sm rounded-DEFAULT font-label text-label-sm whitespace-nowrap transition-colors ${
-            subTab === 'requests'
-              ? 'bg-primary text-on-primary'
-              : 'text-on-surface-variant hover:text-on-surface'
-          }`}
-        >
-          Stock Requests ({pendingRequestsCount})
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'preorders'}
+            onClick={() => setInternalSubTab('preorders')}
+            className={`min-h-[44px] rounded-md px-gutter-sm font-label text-label-sm whitespace-nowrap transition-colors ${
+              subTab === 'preorders'
+                ? 'bg-primary text-on-primary'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Pre-Orders ({pendingPreOrdersCount})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'requests'}
+            onClick={() => setInternalSubTab('requests')}
+            className={`min-h-[44px] rounded-md px-gutter-sm font-label text-label-sm whitespace-nowrap transition-colors ${
+              subTab === 'requests'
+                ? 'bg-primary text-on-primary'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Stock Requests ({pendingRequestsCount})
+          </button>
+        </div>
+      )}
 
-      {/* SUB-TAB 1: PRE-ORDERS */}
       {subTab === 'preorders' && (
-        <section aria-label="Pre-Orders" className="flex flex-col gap-gutter-sm">
+        <section aria-label="Pre-Orders" className="flex flex-col gap-gutter-md">
           <SearchFilterBar
             query={preOrderQuery}
             onQueryChange={setPreOrderQuery}
-            placeholder="Search customer, ID, or medicine..."
+            placeholder="Search customer, order #, or medicine…"
             ariaLabel="Search pre-orders"
             sortOrder={preOrderSort}
             onSortChange={setPreOrderSort}
@@ -154,99 +166,92 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
           />
 
           {filteredPreOrders.length === 0 ? (
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-xs">
-              <p className="font-headline text-title-md text-on-surface">No matching pre-orders</p>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Adjust your search or status filter to view other pre-orders.
-              </p>
-            </div>
+            <EmptyState
+              icon={Inbox}
+              title="No matching pre-orders"
+              description="Adjust your search or status filter to see other pre-orders."
+            />
           ) : (
-            filteredPreOrders.map((order) => {
-              const isVerified = order.rxStatus === 'verified';
-              const isUnverified = order.rxStatus === 'rejected';
-              return (
-                <article
-                  key={order.id}
-                  className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm"
-                >
-                  <header className="flex items-start justify-between gap-gutter-sm">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-gutter-xs">
-                        <h4 className="font-headline text-title-md text-on-surface">
-                          {order.patientName}
-                        </h4>
-                        <span className="font-mono text-mono-sm text-on-surface-variant">
-                          {order.orderNumber}
-                        </span>
+            <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-2">
+              {filteredPreOrders.map((order) => {
+                const isVerified = order.rxStatus === 'verified';
+                const isUnverified = order.rxStatus === 'rejected';
+                return (
+                  <article
+                    key={order.id}
+                    className="card-surface flex flex-col justify-between gap-gutter-md p-gutter-lg"
+                  >
+                    <header className="flex items-start justify-between gap-gutter-sm">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-headline text-title-md text-on-surface">
+                            {order.patientName}
+                          </h3>
+                          <span className="font-mono text-mono-sm text-on-surface-variant">
+                            {order.orderNumber}
+                          </span>
+                        </div>
+                        <p className="mt-1 font-body text-body-md text-on-surface-variant">
+                          {order.medSummary}
+                        </p>
+                        <p className="mt-1 flex flex-wrap items-center gap-2 font-body text-label-sm text-on-surface-variant">
+                          <span className="money-amount text-title-md text-primary">
+                            ₱{order.totalPrice.toFixed(2)}
+                          </span>
+                          <span>·</span>
+                          <span>{order.seniorDiscountApplied ? 'Senior 20%' : 'Regular'}</span>
+                        </p>
                       </div>
-                      <p className="font-body text-body-md text-on-surface-variant mt-gutter-xs">
-                        {order.medSummary} ·{' '}
-                        <span className="money-amount text-on-surface">
-                          ₱{order.totalPrice.toFixed(2)}
-                        </span>{' '}
-                        · {order.seniorDiscountApplied ? 'Senior 20%' : 'Regular'}
-                      </p>
-                    </div>
-                    <span
-                      className={`font-label text-label-sm px-gutter-sm py-gutter-xs rounded-DEFAULT whitespace-nowrap shrink-0 ${
-                        isVerified
-                          ? 'bg-primary text-on-primary'
-                          : isUnverified
-                          ? 'bg-error-container text-on-error-container'
-                          : 'bg-warning-container text-on-warning-container'
-                      }`}
-                    >
-                      {isVerified ? 'Verified' : isUnverified ? 'Unverified' : 'Pending'}
-                    </span>
-                  </header>
+                      <StatusBadge
+                        tone={isVerified ? 'success' : isUnverified ? 'error' : 'warning'}
+                      >
+                        {isVerified ? 'Verified' : isUnverified ? 'Unverified' : 'Pending'}
+                      </StatusBadge>
+                    </header>
 
-                  <footer className="grid grid-cols-2 gap-gutter-sm">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenChat({
-                          customerId: order.customerId,
-                          customerName: order.patientName,
-                          contextLabel: `Reseta ${order.orderNumber} · ${order.medSummary}`,
-                          thread: {
-                            kind: 'order',
-                            orderId: order.id,
-                            channel: 'pharmacist_to_customer',
-                          },
-                        })
-                      }
-                      className="min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container-low"
-                    >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        chat
-                      </span>
-                      <span>Chat</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onViewPrescription(order.id)}
-                      className="min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90"
-                    >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        prescriptions
-                      </span>
-                      <span>View Rx</span>
-                    </button>
-                  </footer>
-                </article>
-              );
-            })
+                    <footer className="grid grid-cols-2 gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenChat({
+                            customerId: order.customerId,
+                            customerName: order.patientName,
+                            contextLabel: `Reseta ${order.orderNumber} · ${order.medSummary}`,
+                            thread: {
+                              kind: 'order',
+                              orderId: order.id,
+                              channel: 'pharmacist_to_customer',
+                            },
+                          })
+                        }
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm font-label text-label-sm text-on-surface transition-colors hover:bg-surface-container"
+                      >
+                        <MessageSquare className="size-4" aria-hidden="true" />
+                        <span>Chat</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onViewPrescription(order.id)}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-primary px-gutter-sm font-label text-label-sm text-on-primary transition-colors hover:bg-primary-hover"
+                      >
+                        <FileText className="size-4" aria-hidden="true" />
+                        <span>View Rx</span>
+                      </button>
+                    </footer>
+                  </article>
+                );
+              })}
+            </div>
           )}
         </section>
       )}
 
-      {/* SUB-TAB 2: STOCK REQUESTS */}
       {subTab === 'requests' && (
-        <section aria-label="Stock Requests" className="flex flex-col gap-gutter-sm">
+        <section aria-label="Stock Requests" className="flex flex-col gap-gutter-md">
           <SearchFilterBar
             query={requestQuery}
             onQueryChange={setRequestQuery}
-            placeholder="Search customer, ID, or medicine..."
+            placeholder="Search customer, medicine, or area…"
             ariaLabel="Search stock requests"
             sortOrder={requestSort}
             onSortChange={setRequestSort}
@@ -257,109 +262,103 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
           />
 
           {filteredStockRequests.length === 0 ? (
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-xl text-center flex flex-col items-center gap-gutter-xs">
-              <p className="font-headline text-title-md text-on-surface">
-                No matching stock requests
-              </p>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Adjust your search or status filter to view other requests.
-              </p>
-            </div>
+            <EmptyState
+              icon={PackageSearch}
+              title="No matching stock requests"
+              description="Adjust your search or status filter to view other stock pings."
+            />
           ) : (
-            filteredStockRequests.map((ping) => {
-              const isResolved = ping.status !== 'pending';
-              return (
-                <article
-                  key={ping.id}
-                  className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md"
-                >
-                  <header className="flex items-start justify-between gap-gutter-sm">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-gutter-xs">
-                        <h4 className="font-headline text-title-md text-on-surface">
+            <div className="grid grid-cols-1 gap-gutter-md md:grid-cols-2">
+              {filteredStockRequests.map((ping) => {
+                const isResolved = ping.status !== 'pending';
+                return (
+                  <article
+                    key={ping.id}
+                    className="card-surface flex flex-col justify-between gap-gutter-md p-gutter-lg"
+                  >
+                    <header className="flex items-start justify-between gap-gutter-sm">
+                      <div className="min-w-0">
+                        <h3 className="font-headline text-title-md text-on-surface">
                           {ping.customerName}
-                        </h4>
+                        </h3>
+                        <p className="mt-0.5 font-label text-label-md text-on-surface">
+                          {ping.medLabel}
+                        </p>
+                        <p className="font-body text-label-sm text-on-surface-variant">
+                          {ping.patientLocation}
+                        </p>
                       </div>
-                      <p className="font-label text-label-lg text-on-surface mt-gutter-xs">
-                        {ping.medLabel}
-                      </p>
-                      <p className="font-body text-body-md text-on-surface-variant">
-                        {ping.patientLocation}
-                      </p>
-                    </div>
-                    <span
-                      className={`font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-DEFAULT tabular-nums whitespace-nowrap shrink-0 ${
-                        ping.status === 'confirmed'
-                          ? 'bg-primary text-on-primary'
+                      <StatusBadge
+                        tone={
+                          ping.status === 'confirmed'
+                            ? 'success'
+                            : ping.status === 'passed'
+                              ? 'error'
+                              : 'warning'
+                        }
+                        mono={ping.status === 'pending'}
+                      >
+                        {ping.status === 'confirmed'
+                          ? 'Confirmed'
                           : ping.status === 'passed'
-                          ? 'bg-error-container text-on-error-container'
-                          : 'bg-warning-container text-on-warning-container'
-                      }`}
-                    >
-                      {ping.status === 'confirmed'
-                        ? 'Confirmed'
-                        : ping.status === 'passed'
-                        ? 'Unconfirmed'
-                        : ping.timeAgo}
-                    </span>
-                  </header>
+                            ? 'Passed'
+                            : ping.timeAgo}
+                      </StatusBadge>
+                    </header>
 
-                  {smsFallbackActive && ping.status === 'pending' && (
-                    <div className="inline-flex items-center gap-gutter-xs self-start px-gutter-sm py-gutter-xs rounded-DEFAULT bg-warning-container text-on-warning-container font-label text-label-sm">
-                      <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
-                        sms
-                      </span>
-                      <span>Replying via SMS fallback</span>
-                    </div>
-                  )}
+                    {smsFallbackActive && ping.status === 'pending' && (
+                      <div className="inline-flex items-center gap-1.5 self-start rounded-md bg-warning-container px-gutter-sm py-1.5 font-label text-xs font-semibold text-on-warning-container">
+                        <MessageSquareText className="size-4" aria-hidden="true" />
+                        <span>Replying via SMS fallback</span>
+                      </div>
+                    )}
 
-                  <footer className="flex flex-col gap-gutter-sm">
-                    <div className="grid grid-cols-2 gap-gutter-sm">
+                    <footer className="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+                      <div className="grid grid-cols-2 gap-gutter-sm">
+                        <button
+                          type="button"
+                          disabled={isResolved}
+                          onClick={() => {
+                            onRespondToPing(ping.id, 'confirmed');
+                            onNotify('Stock confirmed in <5m!');
+                          }}
+                          className="min-h-[46px] rounded-md bg-primary px-gutter-sm font-label text-label-sm text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-55 whitespace-nowrap"
+                        >
+                          {ping.status === 'confirmed' ? 'Confirmed' : 'Confirm Stock'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isResolved}
+                          onClick={() => {
+                            onRespondToPing(ping.id, 'passed');
+                            onNotify('Request passed cleanly to next botica.');
+                          }}
+                          className="min-h-[46px] rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm font-label text-label-sm text-on-surface transition-colors hover:bg-surface-container disabled:opacity-55 whitespace-nowrap"
+                        >
+                          {ping.status === 'passed' ? 'Passed' : 'Pass to Next'}
+                        </button>
+                      </div>
+
                       <button
                         type="button"
-                        disabled={isResolved}
-                        onClick={() => {
-                          onRespondToPing(ping.id, 'confirmed');
-                          onNotify('Stock confirmed in <5m!');
-                        }}
-                        className="min-h-[48px] px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-60 hover:bg-primary/90 transition-colors whitespace-nowrap"
+                        onClick={() =>
+                          onOpenChat({
+                            customerId: ping.customerId,
+                            customerName: ping.customerName,
+                            contextLabel: ping.medLabel,
+                            thread: { kind: 'ping', pingId: ping.id },
+                          })
+                        }
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md border border-outline-variant bg-surface-container-low px-gutter-sm font-label text-label-sm text-on-surface transition-colors hover:bg-surface-container"
                       >
-                        {ping.status === 'confirmed' ? 'Confirmed In Stock' : 'Confirm Stock'}
+                        <MessageSquare className="size-4" aria-hidden="true" />
+                        <span>Chat with {ping.customerName}</span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={isResolved}
-                        onClick={() => {
-                          onRespondToPing(ping.id, 'passed');
-                          onNotify('Request passed cleanly to next botica.');
-                        }}
-                        className="min-h-[48px] px-gutter-sm rounded-md bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-lg disabled:opacity-60 whitespace-nowrap"
-                      >
-                        {ping.status === 'passed' ? 'Passed to Next Botica' : 'Pass to Next'}
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenChat({
-                          customerId: ping.customerId,
-                          customerName: ping.customerName,
-                          contextLabel: ping.medLabel,
-                          thread: { kind: 'ping', pingId: ping.id },
-                        })
-                      }
-                      className="min-h-[44px] w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container"
-                    >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        chat
-                      </span>
-                      <span>Chat with {ping.customerName}</span>
-                    </button>
-                  </footer>
-                </article>
-              );
-            })
+                    </footer>
+                  </article>
+                );
+              })}
+            </div>
           )}
         </section>
       )}

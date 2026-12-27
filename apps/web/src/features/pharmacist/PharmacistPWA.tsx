@@ -1,4 +1,12 @@
 ﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ClipboardList,
+  History,
+  Package,
+  Receipt,
+  UserRound,
+} from 'lucide-react';
 import { useAuth } from '../../auth/AuthProvider';
 import { ResetaOrder, threadKey, useMedisina } from '../../store/medisinaStore';
 import {
@@ -16,10 +24,21 @@ import { useThreadRealtime } from '../../hooks/useThreadRealtime';
 import { SalesPanel } from './SalesPanel';
 import { PharmacistProfilePanel } from './PharmacistProfilePanel';
 import { BottomNavigation } from '../shared/BottomNavigation';
+import { ActivityHistory } from '../shared/ActivityHistory';
+import { CardSkeletonList } from '../shared/Skeleton';
+import { Toast } from '../shared/Toast';
 
-type OrdersView = 'orders' | 'prescriptions';
+type OrdersView = 'preorders' | 'requests' | 'prescriptions';
 
-/** Pharmacist PWA workspace for order review, inventory, sales, and profile. */
+const NAV_ITEMS = [
+  { id: 'orders', label: 'Orders', icon: ClipboardList },
+  { id: 'inventory', label: 'Inventory', icon: Package },
+  { id: 'sales', label: 'Sales', icon: Receipt },
+  { id: 'history', label: 'History', icon: History },
+  { id: 'profile', label: 'Profile', icon: UserRound },
+] as const;
+
+/** Responsive Pharmacist workspace: left sidebar on desktop, bottom nav on mobile. */
 export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
   const {
     loading,
@@ -45,7 +64,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
     auth.state.status === 'signedIn' ? (auth.state.profile.pharmacy?.id ?? null) : null;
 
   const [activeTab, setActiveTab] = useState<PharmacistTab>('orders');
-  const [ordersView, setOrdersView] = useState<OrdersView>('orders');
+  const [ordersView, setOrdersView] = useState<OrdersView>('preorders');
   const [smsFallbackActive, setSmsFallbackActive] = useState(false);
   const [isAddStockOpen, setIsAddStockOpen] = useState(false);
   const [expandedOrderIds, setExpandedOrderIds] = useState<string[]>([]);
@@ -62,7 +81,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
     toastTimerRef.current = window.setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev));
       toastTimerRef.current = null;
-    }, 2600);
+    }, 2800);
   }, []);
 
   useEffect(() => {
@@ -73,37 +92,26 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
     };
   }, []);
 
-  useEffect(() => {
-    if (!zoomedOrder && !activeChatCustomer && !isAddStockOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (zoomedOrder) setZoomedOrder(null);
-      else if (activeChatCustomer) setActiveChatCustomer(null);
-      else if (isAddStockOpen) setIsAddStockOpen(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [zoomedOrder, activeChatCustomer, isAddStockOpen]);
-
-  const pendingOrdersCount = useMemo(
-    () =>
-      pings.filter((p) => p.status === 'pending').length +
-      resetaOrders.filter((o) => o.rxStatus === 'needs_verification').length,
-    [pings, resetaOrders]
+  const pendingPreOrdersCount = useMemo(
+    () => resetaOrders.filter((order) => order.rxStatus === 'needs_verification').length,
+    [resetaOrders]
   );
+  const pendingPingsCount = useMemo(
+    () => pings.filter((ping) => ping.status === 'pending').length,
+    [pings]
+  );
+  const pendingOrdersCount = pendingPreOrdersCount + pendingPingsCount;
 
   const ownBoticaStock = useMemo(
-    () => (pharmacyId ? stockItems.filter((s) => s.boticaId === pharmacyId) : []),
+    () => (pharmacyId ? stockItems.filter((item) => item.boticaId === pharmacyId) : []),
     [stockItems, pharmacyId]
   );
 
   const activeChatMessages = useMemo(
-    () =>
-      activeChatCustomer ? (threads[threadKey(activeChatCustomer.thread)] ?? []) : [],
+    () => (activeChatCustomer ? (threads[threadKey(activeChatCustomer.thread)] ?? []) : []),
     [activeChatCustomer, threads]
   );
 
-  // Fetch the conversation when a chat opens (order channel or ping thread).
   useThreadRealtime(activeChatCustomer?.thread ?? null);
 
   useEffect(() => {
@@ -132,111 +140,188 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
     });
   }, [showToast]);
 
-  return (
-    <section
-      aria-label="Pharmacist PWA"
-      className="relative flex min-h-[calc(100vh-9rem)] flex-col bg-surface sm:rounded-lg sm:border sm:border-outline-variant"
-    >
-      <PharmacistHeader
-        pharmacyName={auth.state.status === 'signedIn' ? (auth.state.profile.pharmacy?.name ?? 'Account not linked') : 'Sign in required'}
-        live={auth.live}
-        smsFallbackActive={smsFallbackActive}
-        onToggleSmsFallback={handleToggleSmsFallback}
-      />
+  const pharmacyName =
+    auth.state.status === 'signedIn'
+      ? (auth.state.profile.pharmacy?.name ?? 'Account not linked')
+      : 'Sign in required';
 
-      <div className="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-lg pb-24">
-        {loading && (
-          <p role="status" className="text-center font-label text-label-sm text-on-surface-variant">
-            Loading your botica's work…
-          </p>
-        )}
+  return (
+    <section aria-label="Pharmacist PWA" className="flex flex-col gap-gutter-lg lg:flex-row lg:items-start">
+      {/* Desktop Sidebar Navigation */}
+      <aside className="hidden w-60 shrink-0 flex-col gap-1.5 rounded-xl border border-outline-variant bg-surface-container-lowest p-3 shadow-[var(--shadow-card)] lg:sticky lg:top-[76px] lg:flex">
+        <p className="px-3 pb-1 pt-1 font-label text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+          Pharmacy Console
+        </p>
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const isActive = activeTab === id;
+          const badge = id === 'orders' ? pendingOrdersCount : undefined;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => setActiveTab(id)}
+              className={`flex min-h-[46px] items-center justify-between gap-2 rounded-lg px-3 font-label text-label-sm transition-colors ${
+                isActive
+                  ? 'bg-primary-container text-on-primary-container'
+                  : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Icon className="size-5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </span>
+              {badge !== undefined && badge > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1.5 font-mono text-xs font-semibold text-on-error tabular-nums">
+                  {badge > 99 ? '99+' : badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col gap-gutter-lg">
+        <PharmacistHeader
+          pharmacyName={pharmacyName}
+          live={auth.live}
+          smsFallbackActive={smsFallbackActive}
+          onToggleSmsFallback={handleToggleSmsFallback}
+        />
+
         {error && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-gutter-sm rounded-md bg-error-container px-gutter-md py-gutter-sm"
+            className="flex items-center justify-between gap-gutter-sm rounded-lg border border-error/25 bg-error-container px-gutter-md py-gutter-sm"
           >
-            <p className="font-label text-label-sm text-on-error-container">{error}</p>
+            <span className="flex items-center gap-2 font-label text-label-sm text-on-error-container">
+              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </span>
             <button
               type="button"
               onClick={() => void refresh()}
-              className="min-h-[32px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
+              className="min-h-[44px] shrink-0 rounded-md border border-error/30 bg-surface-container-lowest px-gutter-md font-label text-label-sm text-error hover:bg-error-container"
             >
               Retry
             </button>
           </div>
         )}
-        <div>
-          {activeTab === 'inventory' && (
-            <InventoryPanel
-              items={ownBoticaStock}
-              searchQuery={searchQuery}
-              loading={stockSearchLoading}
-              onSearchChange={setSearchQuery}
-              onOpenAddStock={() => setIsAddStockOpen(true)}
-              onAdjustCount={updateStockCount}
-            />
-          )}
 
-          {activeTab === 'orders' && (
-            <>
-              <div role="tablist" aria-label="Order work" className="grid grid-cols-2 gap-gutter-xs rounded-md border border-outline-variant bg-surface-container p-gutter-xs">
-                {([
-                  ['orders', `Orders (${pendingOrdersCount})`],
-                  ['prescriptions', 'Prescription review'],
-                ] as const).map(([view, label]) => (
-                  <button key={view} type="button" role="tab" aria-selected={ordersView === view} onClick={() => setOrdersView(view)} className={`min-h-[44px] rounded-DEFAULT px-gutter-sm font-label text-label-sm ${ordersView === view ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}`}>
-                    {label}
-                  </button>
-                ))}
+        {loading ? (
+          <CardSkeletonList count={4} label="Loading your botica's work…" />
+        ) : (
+          <>
+            {activeTab === 'orders' && (
+              <div className="flex flex-col gap-gutter-md">
+                {/* Single flattened 3-way tab bar (replaces nested double tab bars) */}
+                <div
+                  role="tablist"
+                  aria-label="Order queues"
+                  className="grid grid-cols-3 gap-1 rounded-lg border border-outline-variant bg-surface-container p-1"
+                >
+                  {([
+                    ['preorders', 'Pre-Orders', pendingPreOrdersCount],
+                    ['requests', 'Stock Pings', pendingPingsCount],
+                    ['prescriptions', 'Rx Review', pendingPreOrdersCount],
+                  ] as const).map(([view, label, count]) => {
+                    const selected = ordersView === view;
+                    return (
+                      <button
+                        key={view}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => setOrdersView(view)}
+                        className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-1.5 font-label text-xs font-semibold whitespace-nowrap transition-colors sm:text-label-sm ${
+                          selected
+                            ? 'bg-surface-container-lowest text-primary shadow-[var(--shadow-xs)]'
+                            : 'text-on-surface-variant hover:text-on-surface'
+                        }`}
+                      >
+                        <span className="truncate">{label}</span>
+                        {count > 0 && (
+                          <span
+                            className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-mono text-xs tabular-nums ${
+                              selected
+                                ? 'bg-primary text-on-primary'
+                                : 'bg-surface-container-high text-on-surface-variant'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {ordersView === 'prescriptions' ? (
+                  <PrescriptionsPanel
+                    orders={resetaOrders}
+                    expandedOrderIds={expandedOrderIds}
+                    onToggleExpand={toggleOrderExpanded}
+                    onVerifyOrder={verifyResetaOrder}
+                    onRejectOrder={rejectResetaOrder}
+                    onZoomOrder={setZoomedOrder}
+                    onOpenChat={setActiveChatCustomer}
+                    onNotify={showToast}
+                  />
+                ) : (
+                  <OrdersPanel
+                    activeSubTab={ordersView}
+                    preOrders={resetaOrders}
+                    stockRequests={pings}
+                    smsFallbackActive={smsFallbackActive}
+                    onRespondToPing={respondToPing}
+                    onOpenChat={setActiveChatCustomer}
+                    onViewPrescription={handleViewRxInPrescriptions}
+                    onNotify={showToast}
+                  />
+                )}
               </div>
-              {ordersView === 'orders' ? (
-            <OrdersPanel
-              preOrders={resetaOrders}
-              stockRequests={pings}
-              smsFallbackActive={smsFallbackActive}
-              onRespondToPing={respondToPing}
-              onOpenChat={setActiveChatCustomer}
-              onViewPrescription={handleViewRxInPrescriptions}
-              onNotify={showToast}
-            />
-              ) : (
-            <PrescriptionsPanel
-              orders={resetaOrders}
-              expandedOrderIds={expandedOrderIds}
-              onToggleExpand={toggleOrderExpanded}
-              onVerifyOrder={verifyResetaOrder}
-              onRejectOrder={rejectResetaOrder}
-              onZoomOrder={setZoomedOrder}
-              onOpenChat={setActiveChatCustomer}
-              onNotify={showToast}
-            />
-              )}
-            </>
-          )}
+            )}
 
-          {activeTab === 'sales' && <SalesPanel orders={resetaOrders} />}
-          {activeTab === 'profile' && (
-            <PharmacistProfilePanel
-              profileName={auth.state.status === 'signedIn' ? auth.state.profile.name : ''}
-              pharmacyName={
-                auth.state.status === 'signedIn'
-                  ? (auth.state.profile.pharmacy?.name ?? 'Account not linked')
-                  : 'Sign in required'
-              }
-              onLogout={onLogout}
-            />
-          )}
-        </div>
+            {activeTab === 'inventory' && (
+              <InventoryPanel
+                items={ownBoticaStock}
+                searchQuery={searchQuery}
+                loading={stockSearchLoading}
+                onSearchChange={setSearchQuery}
+                onOpenAddStock={() => setIsAddStockOpen(true)}
+                onAdjustCount={updateStockCount}
+              />
+            )}
+
+            {activeTab === 'sales' && <SalesPanel orders={resetaOrders} />}
+
+            {activeTab === 'history' && (
+              <ActivityHistory role="pharmacist" orders={resetaOrders} pings={pings} />
+            )}
+
+            {activeTab === 'profile' && (
+              <PharmacistProfilePanel
+                profileName={auth.state.status === 'signedIn' ? auth.state.profile.name : ''}
+                pharmacyName={pharmacyName}
+                onLogout={onLogout}
+              />
+            )}
+          </>
+        )}
       </div>
 
+      {/* Mobile Bottom Navigation */}
       <BottomNavigation
         ariaLabel="Pharmacist navigation"
         activeId={activeTab}
+        className="lg:hidden"
         items={[
-          { id: 'orders', label: 'Orders', icon: 'receipt_long', badge: pendingOrdersCount },
-          { id: 'inventory', label: 'Inventory', icon: 'inventory_2' },
-          { id: 'sales', label: 'Sales', icon: 'point_of_sale' },
-          { id: 'profile', label: 'Profile', icon: 'person' },
+          { id: 'orders', label: 'Orders', icon: ClipboardList, badge: pendingOrdersCount },
+          { id: 'inventory', label: 'Inventory', icon: Package },
+          { id: 'sales', label: 'Sales', icon: Receipt },
+          { id: 'history', label: 'History', icon: History },
+          { id: 'profile', label: 'Profile', icon: UserRound },
         ]}
         onSelect={setActiveTab}
       />
@@ -249,29 +334,25 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
         />
       )}
 
+      {zoomedOrder && (
+        <PrescriptionPreviewModal
+          order={zoomedOrder}
+          onClose={() => setZoomedOrder(null)}
+        />
+      )}
+
       {activeChatCustomer && (
         <CustomerChatModal
           customer={activeChatCustomer}
           messages={activeChatMessages}
           onSendMessage={(_customerId, text) => {
-            if (activeChatCustomer) void sendThreadMessage(activeChatCustomer.thread, text);
+            void sendThreadMessage(activeChatCustomer.thread, text);
           }}
           onClose={() => setActiveChatCustomer(null)}
         />
       )}
 
-      {zoomedOrder && (
-        <PrescriptionPreviewModal order={zoomedOrder} onClose={() => setZoomedOrder(null)} />
-      )}
-
-      {toastMsg && (
-        <div
-          role="status"
-          className="absolute bottom-4 left-4 right-4 z-50 bg-inverse-surface text-inverse-on-surface px-gutter-lg py-gutter-md rounded-md font-label text-label-sm text-center shadow-lg"
-        >
-          {toastMsg}
-        </div>
-      )}
+      <Toast message={toastMsg} />
     </section>
   );
 };

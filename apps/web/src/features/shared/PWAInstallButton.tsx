@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { Download, Share } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
+import { Dialog } from './Dialog';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -14,10 +16,11 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={install}
-        className="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90 transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0"
+        className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md bg-primary px-gutter-md font-label text-label-sm text-on-primary transition-colors hover:bg-primary-hover whitespace-nowrap"
       >
-        <span className="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
-        <span>Install PWA</span>
+        <Download className="size-4" aria-hidden="true" />
+        <span className="hidden sm:inline">Install app</span>
+        <span className="sm:hidden">Install</span>
       </button>
     );
   }
@@ -28,30 +31,49 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded-md border border-outline-variant bg-surface-container-lowest text-primary font-label text-label-sm hover:bg-surface-container-low transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-md font-label text-label-sm text-primary transition-colors hover:bg-primary-container whitespace-nowrap"
         >
-          <span className="material-symbols-outlined text-title-md" aria-hidden="true">ios_share</span>
-          <span>Install on iOS</span>
+          <Share className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">Install on iOS</span>
+          <span className="sm:hidden">Install</span>
         </button>
 
-        {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-on-surface/50 p-gutter-lg">
-            <div className="w-full max-w-sm rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-xl shadow-lg">
-              <h3 className="font-headline text-headline-md text-on-surface">Install on iPhone or iPad</h3>
-              <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">
-                1. Tap the <strong>Share</strong> button in the Safari toolbar.<br />
-                2. Scroll down and tap <strong>Add to Home Screen</strong>.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="mt-gutter-lg w-full min-h-[44px] rounded-md bg-primary text-on-primary font-label text-label-lg"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        )}
+        <Dialog
+          open={showIOSGuide}
+          title="Install on iPhone or iPad"
+          subtitle="Add Medisina to your home screen for quick offline access."
+          closeLabel="Close iOS install guide"
+          maxWidthClass="max-w-sm"
+          onClose={() => setShowIOSGuide(false)}
+          footer={
+            <button
+              type="button"
+              onClick={() => setShowIOSGuide(false)}
+              className="min-h-[48px] w-full rounded-md bg-primary font-label text-label-lg text-on-primary transition-colors hover:bg-primary-hover"
+            >
+              Got it
+            </button>
+          }
+        >
+          <ol className="flex flex-col gap-gutter-md font-body text-body-md text-on-surface">
+            <li className="flex items-start gap-gutter-sm">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-container font-mono text-mono-sm font-semibold text-primary">
+                1
+              </span>
+              <span>
+                Tap the <strong className="font-semibold">Share</strong> button in Safari&apos;s toolbar.
+              </span>
+            </li>
+            <li className="flex items-start gap-gutter-sm">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-container font-mono text-mono-sm font-semibold text-primary">
+                2
+              </span>
+              <span>
+                Scroll down and select <strong className="font-semibold">Add to Home Screen</strong>.
+              </span>
+            </li>
+          </ol>
+        </Dialog>
       </>
     );
   }

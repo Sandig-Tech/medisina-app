@@ -26,7 +26,7 @@ export default defineConfig(() => {
           short_name: "Medisina",
           description:
             "Community pharmacy finder, offline pill reminders, pharmacist stock verification, and local medicine delivery across Sayre Hwy, Bukidnon.",
-          theme_color: "#410C32",
+          theme_color: "#138053",
           background_color: "#FBF9F6",
           display: "standalone",
           start_url: "/",

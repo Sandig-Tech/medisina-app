@@ -1,6 +1,6 @@
 ﻿import type { ThreadTarget } from '../../store/medisinaStore';
 
-export type PharmacistTab = 'orders' | 'inventory' | 'sales' | 'profile';
+export type PharmacistTab = 'orders' | 'inventory' | 'sales' | 'history' | 'profile';
 
 export type OrdersSubTab = 'preorders' | 'requests';
 

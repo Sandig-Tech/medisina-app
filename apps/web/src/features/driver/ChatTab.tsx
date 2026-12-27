@@ -1,6 +1,16 @@
 import React, { type FormEvent } from 'react';
+import {
+  Clock,
+  MapPin,
+  MessageCircle,
+  Navigation,
+  Send,
+  UserRound,
+} from 'lucide-react';
 import type { ChatMessage, ResetaOrder } from '../../store/medisinaStore';
 import { displayOrderNumber } from '../../store/mappers';
+import { EmptyState } from '../shared/EmptyState';
+import { StatusBadge } from '../shared/StatusBadge';
 
 interface ChatTabProps {
   activeOrder?: ResetaOrder;
@@ -15,9 +25,9 @@ interface ChatTabProps {
 }
 
 const quickReplies = [
-  { icon: 'near_me', message: 'I am nearby' },
-  { icon: 'location_on', message: 'I am at the pickup point' },
-  { icon: 'hourglass_top', message: 'Waiting for customer' },
+  { icon: Navigation, message: 'I am nearby' },
+  { icon: MapPin, message: 'I am at the pickup point' },
+  { icon: Clock, message: 'Waiting for customer' },
 ] as const;
 
 export const ChatTab: React.FC<ChatTabProps> = ({
@@ -31,144 +41,147 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   onSelectOrder,
   onOpenRun,
 }) => (
-  <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+  <div role="tabpanel" className="flex flex-col gap-gutter-md">
     {!activeOrder ? (
-      <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg text-center">
-        <p className="font-body text-body-md text-on-surface-variant">
-          Accept a delivery to open its customer chat.
-        </p>
-      </div>
+      <EmptyState
+        icon={MessageCircle}
+        title="No active chat"
+        description="Accept a job from the queue to message the customer."
+      />
     ) : (
-      <div className="flex flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-md">
+      <div className="card-surface overflow-hidden">
         {activeOrders.length > 1 && (
           <div
             role="group"
             aria-label="Chats by delivery"
-            className="flex gap-gutter-xs overflow-x-auto border-b border-outline-variant pb-gutter-sm"
+            className="flex gap-2 overflow-x-auto border-b border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm"
           >
-            {activeOrders.map((order) => (
-              <button
-                key={order.id}
-                type="button"
-                aria-pressed={order.id === activeOrder.id}
-                aria-label={`Chat for ${order.orderNumber}, ${order.patientName || 'patient'}`}
-                title={order.orderNumber}
-                onClick={() => onSelectOrder(order.id)}
-                className={`min-h-[44px] shrink-0 rounded-md border px-gutter-sm text-left transition-colors ${
-                  order.id === activeOrder.id
-                    ? 'border-primary bg-primary text-on-primary'
-                    : 'border-outline-variant bg-surface-container-low text-on-surface'
-                }`}
-              >
-                <span className="block font-label text-label-sm">
-                  {displayOrderNumber(order.orderNumber)}
-                </span>
-                <span className="block max-w-40 truncate font-body text-label-sm">
-                  {order.patientName || 'Patient'}
-                </span>
-              </button>
-            ))}
+            {activeOrders.map((order) => {
+              const selected = order.id === activeOrder.id;
+              return (
+                <button
+                  key={order.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => onSelectOrder(order.id)}
+                  className={`min-h-[44px] shrink-0 rounded-full border px-gutter-md font-label text-xs font-semibold whitespace-nowrap transition-colors ${
+                    selected
+                      ? 'border-primary bg-primary text-on-primary'
+                      : 'border-outline-variant bg-surface-container-low text-on-surface hover:bg-surface-container'
+                  }`}
+                >
+                  {displayOrderNumber(order.orderNumber)} · {order.patientName || 'Patient'}
+                </button>
+              );
+            })}
           </div>
         )}
 
-        <header className="flex items-start justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
-          <div className="flex min-w-0 flex-1 items-center gap-gutter-xs">
-            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-container text-primary">
-              <span className="material-symbols-outlined" aria-hidden="true">person</span>
-            </div>
+        <header className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant px-gutter-md py-gutter-md">
+          <div className="flex min-w-0 flex-1 items-center gap-gutter-sm">
+            <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-primary-container text-primary">
+              <UserRound className="size-5" aria-hidden="true" />
+              <span className="absolute bottom-0 right-0 size-2.5 rounded-full bg-secondary ring-2 ring-surface-container-lowest" aria-hidden="true" />
+            </span>
             <div className="min-w-0">
               <h3 className="truncate font-headline text-title-md text-on-surface">
                 {activeOrder.patientName || 'Customer'}
               </h3>
-              {activeOrder.caregiverName && (
-                <p className="truncate font-body text-label-sm text-on-surface-variant">
-                  Caregiver: {activeOrder.caregiverName}
-                </p>
-              )}
-              <p
-                title={`${activeOrder.orderNumber} · ${activeOrder.dropoffAddress}`}
-                className="mt-gutter-xs truncate font-body text-label-sm text-on-surface-variant"
-              >
+              <p className="truncate font-body text-label-sm text-on-surface-variant">
                 {displayOrderNumber(activeOrder.orderNumber)} · {activeOrder.dropoffAddress}
               </p>
             </div>
           </div>
-          <span className="shrink-0 rounded-DEFAULT bg-success-container px-gutter-sm py-gutter-xs font-mono text-mono-sm text-on-success-container">
-            {activeOrder.deliveryStep === 4 ? 'Delivered' : 'Active run'}
-          </span>
+          <StatusBadge tone={activeOrder.deliveryStep === 4 ? 'success' : 'primary'}>
+            {activeOrder.deliveryStep === 4 ? 'Delivered' : 'On run'}
+          </StatusBadge>
         </header>
 
-        <div className="flex max-h-[260px] flex-col gap-gutter-sm overflow-y-auto pr-gutter-xs" aria-live="polite">
-          {driverMessages.length === 0 && (
-            <p className="font-body text-label-sm text-on-surface-variant">No messages yet.</p>
-          )}
-          {driverMessages.map((message) => (
-            <div
-              key={message.id}
-              className={`max-w-[85%] rounded-md p-gutter-sm ${
-                message.isSelf
-                  ? 'self-end bg-primary text-on-primary'
-                  : 'self-start bg-surface-container-low text-on-surface'
-              }`}
-            >
-              <p className="font-body text-body-md">{message.text}</p>
-              <span
-                className={`font-mono text-mono-sm ${
-                  message.isSelf ? 'text-on-primary-container' : 'text-on-surface-variant'
+        <div
+          aria-live="polite"
+          className="flex max-h-[320px] min-h-[200px] flex-col gap-3 overflow-y-auto bg-surface-container-low/50 px-gutter-md py-gutter-md"
+        >
+          {driverMessages.length === 0 ? (
+            <p className="my-auto text-center font-body text-body-md text-on-surface-variant">
+              Tap a quick reply below to update the customer.
+            </p>
+          ) : (
+            driverMessages.map((message) => (
+              <div
+                key={message.id}
+                className={`flex max-w-[85%] flex-col gap-1 ${
+                  message.isSelf ? 'items-end self-end' : 'items-start self-start'
                 }`}
               >
-                {message.timestamp}
-              </span>
-            </div>
-          ))}
+                {!message.isSelf && (
+                  <span className="px-1 font-label text-xs font-medium text-on-surface-variant">
+                    Customer
+                  </span>
+                )}
+                <div
+                  className={`rounded-2xl px-4 py-2.5 shadow-[var(--shadow-xs)] ${
+                    message.isSelf
+                      ? 'rounded-br-sm bg-primary text-on-primary'
+                      : 'rounded-bl-sm border border-outline-variant bg-surface-container-lowest text-on-surface'
+                  }`}
+                >
+                  <p className="font-body text-body-lg leading-snug">{message.text}</p>
+                </div>
+                <span className="px-1 font-mono text-xs text-on-surface-variant">
+                  {message.timestamp}
+                </span>
+              </div>
+            ))
+          )}
         </div>
 
-        <div className="flex flex-col gap-gutter-xs" aria-label="Driver quick replies">
-          <span className="font-label text-label-sm text-on-surface-variant">Quick replies</span>
-          <div className="flex flex-wrap gap-gutter-xs">
-            {quickReplies.map(({ icon, message }) => (
-              <button
-                key={message}
-                type="button"
-                onClick={() => onSendQuickReply(message)}
-                className="inline-flex min-h-[44px] items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface-container-low px-gutter-md font-label text-label-sm text-primary transition-colors hover:bg-surface-container-high"
-              >
-                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                  {icon}
-                </span>
-                {message}
-              </button>
-            ))}
-          </div>
+        <div
+          className="flex flex-wrap gap-2 border-t border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm"
+          aria-label="Driver quick replies"
+        >
+          {quickReplies.map(({ icon: Icon, message }) => (
+            <button
+              key={message}
+              type="button"
+              onClick={() => onSendQuickReply(message)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-primary/25 bg-primary-container/50 px-gutter-md font-label text-xs font-semibold text-primary transition-colors hover:bg-primary-container"
+            >
+              <Icon className="size-3.5" aria-hidden="true" />
+              <span>{message}</span>
+            </button>
+          ))}
         </div>
 
         <form
           onSubmit={onSendChat}
-          className="flex items-center gap-gutter-sm border-t border-outline-variant pt-gutter-sm"
+          className="flex items-center gap-gutter-sm border-t border-outline-variant bg-surface-container-lowest px-gutter-md py-gutter-sm"
         >
           <input
             type="text"
             value={chatInput}
             onChange={(event) => onChatInputChange(event.target.value)}
-            placeholder="Update customer..."
+            placeholder="Message customer…"
             aria-label={`Message ${activeOrder.patientName || 'customer'} about ${activeOrder.orderNumber}`}
-            className="min-h-[44px] min-w-0 flex-1 rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface"
+            className="min-h-[48px] min-w-0 flex-1 rounded-full border border-outline-variant bg-surface-container-low px-gutter-lg font-body text-body-lg text-on-surface focus:border-primary focus:bg-surface-container-lowest"
           />
           <button
             type="submit"
-            className="min-h-[44px] shrink-0 rounded-md bg-primary px-gutter-md font-label text-label-sm text-on-primary"
+            aria-label="Send message to customer"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-on-primary shadow-[var(--shadow-xs)] transition-colors hover:bg-primary-hover"
           >
-            Send
+            <Send className="size-5" aria-hidden="true" />
           </button>
         </form>
 
-        <button
-          type="button"
-          onClick={onOpenRun}
-          className="min-h-[44px] self-start px-gutter-sm font-label text-label-sm text-primary hover:underline"
-        >
-          View this run
-        </button>
+        <div className="border-t border-outline-variant px-gutter-md py-1">
+          <button
+            type="button"
+            onClick={onOpenRun}
+            className="min-h-[44px] font-label text-label-sm text-primary hover:underline"
+          >
+            Back to active trip
+          </button>
+        </div>
       </div>
     )}
   </div>
