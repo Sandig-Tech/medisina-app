@@ -68,7 +68,7 @@ const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 export const supabase: SupabaseClient | null =
   url && key ? createClient(url, key, { global: { fetch: loggedFetch } }) : null;
 
-/** Returns a configured client or throws (routes return 503 via index.ts error handler). */
+/** Returns a configured client or throws (index.ts error handler answers 500 INTERNAL). */
 export function requireSupabase(): SupabaseClient {
   if (!supabase) {
     throw new Error(
