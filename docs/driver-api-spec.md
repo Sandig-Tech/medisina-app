@@ -126,9 +126,9 @@ POST /api/orders/{order_id}/decline
 Authorization: Bearer <access_token>
 ```
 
-The request has no required body. The order must still be in the open queue (`verified` with no assigned driver); otherwise the API returns `409` with code `BAD_STATE`. The server appends the authenticated driver to the order's `declined_driver_ids`, so the ticket stops appearing in that driver's `GET /api/orders` list while remaining available to every other rider.
+The request has no required body. The order must still be in the open queue (`verified` with no assigned driver); otherwise the API returns `409` with code `BAD_STATE`. The server appends the authenticated driver to the order's `declined_driver_ids`, so the ticket stops appearing in that driver's `GET /api/orders` list while remaining available to every other rider. In the same database transaction, it writes a notice to the shared `pharmacist_to_customer` order thread: “A rider passed on this delivery. Your order remains open while another rider is sought.” The notice is visible to the customer and the order's pharmacy; it does not claim the order was cancelled.
 
-Declining is idempotent: the response is `{ "order": { "id": "<order_id>" } }` both for a fresh decline and for a repeat call from the same driver.
+Declining is idempotent: the response is `{ "order": { "id": "<order_id>" } }` both for a fresh decline and for a repeat call from the same driver. A repeated request does not create another chat notice. This is an in-app chat notice, not an operating-system push notification.
 
 ## Withdraw an active run
 

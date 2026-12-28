@@ -19,7 +19,7 @@ The walkthrough needs:
 - One registered customer.
 - One registered pharmacist linked to a staff-verified pharmacy.
 - One registered driver approved by staff.
-- `0001` through `0009` applied in order. `0007_stock_reservation.sql` covers atomic stock reservation and publication; `0008_delivery_confirmation.sql` adds the legacy confirmation fields and the audited staff release operation. `0009_chat_realtime.sql` adds live chat delivery.
+- `0001` through `0010` applied in order. `0007_stock_reservation.sql` covers atomic stock reservation and publication; `0008_delivery_confirmation.sql` adds the legacy confirmation fields and the audited staff release operation. `0009_chat_realtime.sql` adds live chat delivery. `0010_driver_decline_notice.sql` atomically records driver passes and inserts an in-app notice.
 
 ## Run the flow
 
