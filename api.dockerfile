@@ -12,4 +12,4 @@ USER medisina-api
 
 EXPOSE 8787
 
-CMD ["npm", "run", "dev:api"]
+CMD ["npm", "run", "start", "-w", "apps/api"]
