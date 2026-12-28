@@ -7,6 +7,7 @@ import {
   type ThreadTarget,
 } from '../../store/medisinaStore';
 import { useThreadRealtime } from '../../hooks/useThreadRealtime';
+import { useChatAutoScroll } from '../../hooks/useChatAutoScroll';
 import { displayOrderNumber } from '../../store/mappers';
 import { HomePanel } from './HomePanel';
 import { ProfilePanel } from './ProfilePanel';
@@ -134,6 +135,8 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
   const pharmaMessages = pharmaTarget ? (threads[threadKey(pharmaTarget)] ?? []) : [];
   const driverMessages = driverTarget ? (threads[threadKey(driverTarget)] ?? []) : [];
+  const pharmaChatScrollRef = useChatAutoScroll(pharmaMessages);
+  const driverChatScrollRef = useChatAutoScroll(driverMessages);
 
   useThreadRealtime(
     activeTab === 'chats' ? (chatChannel === 'pharma' ? pharmaTarget : driverTarget) : null
@@ -706,7 +709,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
+                  <div ref={pharmaChatScrollRef} className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
                     {pharmaMessages.length === 0 && (
                       <p className="font-body text-label-sm text-on-surface-variant">
                         {pharmaTarget
@@ -814,7 +817,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     </div>
                   )}
 
-                  <div className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
+                  <div ref={driverChatScrollRef} className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
                     {driverMessages.length === 0 && (
                       <p className="font-body text-label-sm text-on-surface-variant">
                         {driverTarget

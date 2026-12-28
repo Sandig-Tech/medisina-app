@@ -1,6 +1,7 @@
 import React, { type FormEvent } from 'react';
 import type { ChatMessage, ResetaOrder } from '../../store/medisinaStore';
 import { displayOrderNumber } from '../../store/mappers';
+import { useChatAutoScroll } from '../../hooks/useChatAutoScroll';
 
 interface ChatTabProps {
   activeOrder?: ResetaOrder;
@@ -31,6 +32,33 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   onSelectOrder,
   onOpenRun,
 }) => (
+  <ChatContent
+    activeOrder={activeOrder}
+    activeOrders={activeOrders}
+    driverMessages={driverMessages}
+    chatInput={chatInput}
+    onChatInputChange={onChatInputChange}
+    onSendChat={onSendChat}
+    onSendQuickReply={onSendQuickReply}
+    onSelectOrder={onSelectOrder}
+    onOpenRun={onOpenRun}
+  />
+);
+
+const ChatContent: React.FC<ChatTabProps> = ({
+  activeOrder,
+  activeOrders,
+  driverMessages,
+  chatInput,
+  onChatInputChange,
+  onSendChat,
+  onSendQuickReply,
+  onSelectOrder,
+  onOpenRun,
+}) => {
+  const chatScrollRef = useChatAutoScroll(driverMessages);
+
+  return (
   <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
     {!activeOrder ? (
       <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg text-center">
@@ -98,7 +126,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
           </span>
         </header>
 
-        <div className="flex max-h-[260px] flex-col gap-gutter-sm overflow-y-auto pr-gutter-xs" aria-live="polite">
+        <div ref={chatScrollRef} className="flex max-h-[260px] flex-col gap-gutter-sm overflow-y-auto pr-gutter-xs" aria-live="polite">
           {driverMessages.length === 0 && (
             <p className="font-body text-label-sm text-on-surface-variant">No messages yet.</p>
           )}
@@ -165,11 +193,13 @@ export const ChatTab: React.FC<ChatTabProps> = ({
         <button
           type="button"
           onClick={onOpenRun}
-          className="min-h-[44px] self-start px-gutter-sm font-label text-label-sm text-primary hover:underline"
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-gutter-xs rounded-md border border-primary/20 bg-primary-container px-gutter-md font-label text-label-md text-primary transition-colors hover:bg-primary-container/80"
         >
+          <span className="material-symbols-outlined" aria-hidden="true">route</span>
           View this run
         </button>
       </div>
     )}
   </div>
-);
+  );
+};
