@@ -80,7 +80,7 @@ export function SearchFilterBar<T extends string>({
               type="button"
               onClick={() => onQueryChange('')}
               aria-label="Clear search"
-              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT text-on-surface-variant hover:text-on-surface"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-DEFAULT text-on-surface-variant hover:text-on-surface"
             >
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 close
@@ -90,9 +90,9 @@ export function SearchFilterBar<T extends string>({
           <button
             type="button"
             aria-expanded={isFilterOpen}
-            aria-label="Toggle sort and status filters"
+            aria-label={hasActiveFilter ? 'Toggle sort and status filters, filters active' : 'Toggle sort and status filters'}
             onClick={() => setIsFilterOpen((prev) => !prev)}
-            className={`relative min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-DEFAULT transition-colors ${
+            className={`relative min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-DEFAULT transition-colors ${
               isFilterOpen || hasActiveFilter
                 ? 'bg-primary text-on-primary'
                 : 'text-on-surface-variant hover:bg-surface-container'
@@ -102,10 +102,13 @@ export function SearchFilterBar<T extends string>({
               tune
             </span>
             {hasActiveFilter && !isFilterOpen && (
-              <span
-                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-warning-container border border-primary"
-                aria-hidden="true"
-              />
+              <>
+                <span
+                  className="absolute top-1 right-1 w-2 h-2 rounded-full bg-warning-container border border-primary"
+                  aria-hidden="true"
+                />
+                <span className="sr-only">Filters active</span>
+              </>
             )}
           </button>
         </div>
@@ -125,7 +128,7 @@ export function SearchFilterBar<T extends string>({
                   key={order}
                   type="button"
                   onClick={() => onSortChange(order)}
-                  className={`min-h-[36px] px-gutter-sm rounded-DEFAULT font-label text-label-sm capitalize transition-colors ${
+                  className={`min-h-[44px] px-gutter-sm rounded-DEFAULT font-label text-label-sm capitalize transition-colors ${
                     sortOrder === order
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
@@ -145,7 +148,7 @@ export function SearchFilterBar<T extends string>({
                   key={opt.value}
                   type="button"
                   onClick={() => onStatusChange(opt.value)}
-                  className={`min-h-[36px] px-gutter-sm rounded-DEFAULT font-label text-label-sm transition-colors ${
+                  className={`min-h-[44px] px-gutter-sm rounded-DEFAULT font-label text-label-sm transition-colors ${
                     statusFilter === opt.value
                       ? 'bg-primary text-on-primary'
                       : 'bg-surface-container text-on-surface hover:bg-surface-container-high'

@@ -24,9 +24,9 @@ export const PharmacistHeader: React.FC<PharmacistHeaderProps> = ({
         </span>
       </div>
       <div className="min-w-0">
-        <h2 className="font-headline text-title-md text-on-surface truncate">
+        <h1 className="font-headline text-title-md text-on-surface truncate">
           {pharmacyName}
-        </h2>
+        </h1>
         <p className="font-mono text-mono-sm text-on-surface-variant truncate">
           {live ? 'Live backend' : 'Backend not configured'}
         </p>

@@ -18,7 +18,7 @@ export const HomePanel: React.FC<HomePanelProps> = ({
   onOpenMedicines,
   onOpenOrders,
 }) => (
-  <div role="tabpanel" className="flex flex-col gap-gutter-lg">
+  <div id="nav-panel-home" role="tabpanel" aria-labelledby="nav-home" className="flex flex-col gap-gutter-lg">
     <div>
       <p className="font-body text-body-md text-on-surface-variant">Medicine and pharmacy listings</p>
       <h2 className="mt-1 font-display text-headline-lg text-on-surface">Good day, {name.split(' ')[0]}</h2>

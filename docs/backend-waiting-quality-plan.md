@@ -14,6 +14,15 @@ Keep the customer, pharmacist, and driver workflows clear and safe while the liv
 - [ ] Verify the role flows, retry behavior, and narrow-screen layout in the browser.
 - [ ] Measure the 620 kB JavaScript bundle and review PWA precaching before changing code splitting. The service worker currently precaches JavaScript assets, so lazy role chunks alone may not reduce first-visit downloads.
 
+## Phase 1b: Screen consistency and usability pass (2026-12-28)
+
+- [x] Give every role shell an `h1` and every unlabelled top-level panel an `h2` (Medicines, Chats, Inventory, Sales, Delivery queue, Active trip); label nav-driven `tabpanel`s from their bottom-navigation button.
+- [x] Raise small controls to a 44px minimum touch target: error-banner Retry in all three shells, the install buttons, and the pharmacist search clear and filter controls.
+- [x] Extend focus-visible outlines to links and ARIA roles, and give the active bottom-nav tab and the active-filter indicator a non-color cue.
+- [x] Show the next customer action on customer order cards, an empty state under Reminders, and a labeled (not icon-only) Withdraw control on the driver Active trip card.
+- [x] Show a loading state for chat threads in all three roles instead of an empty-thread message; show the sign-in password mismatch beside the field.
+- [ ] Confirm the same items in a browser at narrow and wide widths, and record screenshots. Static checks and unit tests pass; no browser run has been recorded yet.
+
 ## Phase 2: Make database mutations atomic
 
 - [ ] Reserve stock at checkout. Lock and decrement available stock in the same database transaction that inserts the pending order. This prevents two customers from buying the same remaining units while the pharmacist reviews the request.
@@ -36,4 +45,4 @@ Phase 1 can be completed locally. Phase 2 needs migration and API tests. Phase 3
 
 ## Current status
 
-The initial API-backed flows and role-scoped search are implemented. Local lint, build, web tests, and the focused API test pass after the first quality pass. The production build still reports a large JavaScript chunk warning. The live project is not configured. Remaining local browser checks and database consistency work are tracked above.
+The initial API-backed flows and role-scoped search are implemented. Local lint, build, web tests, and the focused API test pass after the usability pass of 2026-12-28 (Phase 1b). The production build still reports a large JavaScript chunk warning. The live project is not configured. Remaining local browser checks and database consistency work are tracked above.

@@ -7,6 +7,7 @@ interface ChatTabProps {
   activeOrder?: ResetaOrder;
   activeOrders: ResetaOrder[];
   driverMessages: ChatMessage[];
+  threadLoading: boolean;
   chatInput: string;
   onChatInputChange: (value: string) => void;
   onSendChat: (event: FormEvent) => void;
@@ -25,6 +26,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   activeOrder,
   activeOrders,
   driverMessages,
+  threadLoading,
   chatInput,
   onChatInputChange,
   onSendChat,
@@ -36,6 +38,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
     activeOrder={activeOrder}
     activeOrders={activeOrders}
     driverMessages={driverMessages}
+    threadLoading={threadLoading}
     chatInput={chatInput}
     onChatInputChange={onChatInputChange}
     onSendChat={onSendChat}
@@ -49,6 +52,7 @@ const ChatContent: React.FC<ChatTabProps> = ({
   activeOrder,
   activeOrders,
   driverMessages,
+  threadLoading,
   chatInput,
   onChatInputChange,
   onSendChat,
@@ -59,7 +63,8 @@ const ChatContent: React.FC<ChatTabProps> = ({
   const chatScrollRef = useChatAutoScroll(driverMessages);
 
   return (
-  <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+  <div id="nav-panel-chat" role="tabpanel" aria-labelledby="nav-chat" className="mt-gutter-lg flex flex-col gap-gutter-md">
+    <h2 className="font-headline text-headline-md text-on-surface">Chats</h2>
     {!activeOrder ? (
       <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg text-center">
         <p className="font-body text-body-md text-on-surface-variant">
@@ -128,7 +133,9 @@ const ChatContent: React.FC<ChatTabProps> = ({
 
         <div ref={chatScrollRef} className="flex max-h-[260px] flex-col gap-gutter-sm overflow-y-auto pr-gutter-xs" aria-live="polite">
           {driverMessages.length === 0 && (
-            <p className="font-body text-label-sm text-on-surface-variant">No messages yet.</p>
+            <p role="status" className="font-body text-label-sm text-on-surface-variant">
+              {threadLoading ? 'Loading messages…' : 'No messages yet.'}
+            </p>
           )}
           {driverMessages.map((message) => (
             <div

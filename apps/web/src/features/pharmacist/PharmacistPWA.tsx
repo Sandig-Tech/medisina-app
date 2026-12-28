@@ -37,6 +37,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
     respondToPing,
     verifyResetaOrder,
     rejectResetaOrder,
+    loadingThreads,
     loadThread,
     sendThreadMessage,
   } = useMedisina();
@@ -102,6 +103,9 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
       activeChatCustomer ? (threads[threadKey(activeChatCustomer.thread)] ?? []) : [],
     [activeChatCustomer, threads]
   );
+  const activeChatThreadLoading = activeChatCustomer
+    ? loadingThreads.includes(threadKey(activeChatCustomer.thread))
+    : false;
 
   // Fetch the conversation when a chat opens (order channel or ping thread).
   useThreadRealtime(activeChatCustomer?.thread ?? null);
@@ -159,7 +163,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
             <button
               type="button"
               onClick={() => void refresh()}
-              className="min-h-[32px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
+              className="min-h-[44px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
             >
               Retry
             </button>
@@ -253,6 +257,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
         <CustomerChatModal
           customer={activeChatCustomer}
           messages={activeChatMessages}
+          threadLoading={activeChatThreadLoading}
           onSendMessage={(_customerId, text) => {
             if (activeChatCustomer) void sendThreadMessage(activeChatCustomer.thread, text);
           }}

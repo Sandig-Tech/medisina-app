@@ -171,6 +171,8 @@ export interface MedisinaState {
   customerProfile: CustomerProfile;
   /** Loaded chat threads, keyed by threadKey() from mappers.ts. */
   threads: Record<string, ChatMessage[]>;
+  /** Thread keys with a message fetch in flight, so panels can show loading instead of "no messages". */
+  loadingThreads: string[];
   /** Order selected as the active delivery (local view state). */
   activeOrderId: string;
 }

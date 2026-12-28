@@ -23,12 +23,16 @@ export const BottomNavigation = <Key extends string>({
       <button
         key={item.id}
         type="button"
+        id={`nav-${item.id}`}
         aria-current={activeId === item.id ? 'page' : undefined}
         onClick={() => onSelect(item.id)}
         className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-0.5 ${activeId === item.id ? 'text-primary' : 'text-on-surface-variant'}`}
       >
+        {activeId === item.id && (
+          <span className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-primary" aria-hidden="true" />
+        )}
         <span className="material-symbols-outlined text-title-md" aria-hidden="true">{item.icon}</span>
-        <span className="font-label text-[10px] leading-tight">{item.label}</span>
+        <span className={`font-label text-[10px] leading-tight ${activeId === item.id ? 'font-semibold' : ''}`}>{item.label}</span>
         {item.badge !== undefined && item.badge > 0 && (
           <span className="absolute right-[18%] top-1 min-w-4 rounded-full bg-error px-1 text-center font-mono text-[9px] leading-4 text-on-error">{item.badge > 9 ? '9+' : item.badge}</span>
         )}

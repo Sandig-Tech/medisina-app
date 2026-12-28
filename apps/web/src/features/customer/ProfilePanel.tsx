@@ -21,6 +21,16 @@ const orderStatus = (order: ResetaOrder) => {
   return 'Preparing delivery';
 };
 
+/** The one thing the customer should do or expect next for this order. */
+const nextAction = (order: ResetaOrder) => {
+  if (order.rxStatus === 'rejected') return 'Contact the pharmacy about this order.';
+  if (order.deliveryStep === 4) return 'Nothing else to do. Keep your receipt for your records.';
+  if (order.rxStatus === 'needs_verification') return 'The pharmacy is reviewing your prescription. You do not need to do anything yet.';
+  if (order.deliveryStep === 3) return 'Your rider is on the way. Have your 4-digit pickup PIN ready for handoff.';
+  if (order.deliveryStep === 2) return 'Your rider has your order and is heading to you.';
+  return 'Waiting for a driver to accept your order.';
+};
+
 export const ProfilePanel: React.FC<{
   profile: CustomerProfile;
   orders: ResetaOrder[];
@@ -166,6 +176,12 @@ export const ProfilePanel: React.FC<{
                   </h3>
                   <p className="mt-1 font-body text-body-md text-on-surface-variant">{order.shortMed}</p>
                   <p className="mt-1 font-label text-label-sm text-secondary">{orderStatus(order)}</p>
+                  <p className="mt-gutter-sm flex items-start gap-1 font-body text-label-sm text-on-surface-variant">
+                    <span className="material-symbols-outlined text-label-lg text-primary shrink-0" aria-hidden="true">upcoming</span>
+                    <span>
+                      <strong className="font-semibold text-on-surface">Next:</strong> {nextAction(order)}
+                    </span>
+                  </p>
                 </div>
                 <span className="shrink-0 money-amount text-mono-md text-primary">₱{order.totalPrice.toFixed(2)}</span>
               </div>
@@ -227,6 +243,13 @@ export const ProfilePanel: React.FC<{
             </label>
             <button type="submit" className="min-h-[48px] rounded-md bg-primary font-label text-label-lg text-on-primary">Save reminder</button>
           </form>
+
+          {reminders.length === 0 && (
+            <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg text-center">
+              <span className="material-symbols-outlined text-headline-lg text-on-surface-variant" aria-hidden="true">notifications_active</span>
+              <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">No reminders yet. Save one above and it will appear here.</p>
+            </div>
+          )}
 
           {reminders.map((rem) => {
             const isTaken = rem.status === 'taken';

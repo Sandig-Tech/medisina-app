@@ -24,11 +24,13 @@ export const SignIn: React.FC<LoginProps> = (props) => {
   const [accountType, setAccountType] = useState<AccountType>('customer');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const switchView = (next: 'signin' | 'register') => {
     setView(next);
     setError(null);
+    setConfirmError(null);
     setNotice(null);
     setPassword('');
     setConfirm('');
@@ -65,7 +67,10 @@ export const SignIn: React.FC<LoginProps> = (props) => {
               setNotice(null);
 
               if (registering) {
-                if (password !== confirm) return setError('Passwords do not match.');
+                if (password !== confirm) {
+                  setConfirmError('Passwords do not match.');
+                  return;
+                }
                 setBusy(true);
                 const result = await props.onSignUp(name.trim(), email.trim(), password, accountType);
                 setBusy(false);
@@ -142,15 +147,27 @@ export const SignIn: React.FC<LoginProps> = (props) => {
               <label className="flex flex-col gap-gutter-xs font-label text-label-sm text-on-surface-variant">
                 Confirm password
                 <input
+                  id="confirm-password"
                   value={confirm}
-                  onChange={(event) => setConfirm(event.target.value)}
+                  onChange={(event) => {
+                    setConfirm(event.target.value);
+                    setConfirmError(null);
+                  }}
                   required
                   type="password"
                   autoComplete="new-password"
                   minLength={MIN_PASSWORD_LENGTH}
+                  aria-invalid={confirmError ? true : undefined}
+                  aria-describedby={confirmError ? 'confirm-password-error' : 'confirm-password-hint'}
                   className="min-h-[52px] rounded-md bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface"
                 />
-                <span className="font-body text-[11px] text-on-surface-variant">At least {MIN_PASSWORD_LENGTH} characters.</span>
+                {confirmError ? (
+                  <span id="confirm-password-error" role="alert" className="font-label text-label-sm text-error">
+                    {confirmError}
+                  </span>
+                ) : (
+                  <span id="confirm-password-hint" className="font-body text-[11px] text-on-surface-variant">At least {MIN_PASSWORD_LENGTH} characters.</span>
+                )}
               </label>
             )}
             {notice && (

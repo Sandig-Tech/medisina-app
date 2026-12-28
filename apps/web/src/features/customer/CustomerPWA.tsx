@@ -37,6 +37,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     reminders,
     customerProfile,
     threads,
+    loadingThreads,
     pingBotica,
     createPreorder,
     markReminderTaken,
@@ -138,6 +139,8 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
   const pharmaMessages = pharmaTarget ? (threads[threadKey(pharmaTarget)] ?? []) : [];
   const driverMessages = driverTarget ? (threads[threadKey(driverTarget)] ?? []) : [];
+  const pharmaThreadLoading = pharmaTarget ? loadingThreads.includes(threadKey(pharmaTarget)) : false;
+  const driverThreadLoading = driverTarget ? loadingThreads.includes(threadKey(driverTarget)) : false;
   const pharmaChatScrollRef = useChatAutoScroll(pharmaMessages);
   const driverChatScrollRef = useChatAutoScroll(driverMessages);
 
@@ -302,7 +305,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             </span>
           </div>
           <div className="min-w-0">
-            <h2 className="font-headline text-title-md text-on-surface truncate">Medisina</h2>
+            <h1 className="font-headline text-title-md text-on-surface truncate">Medisina</h1>
             <p className="font-body text-label-sm text-on-surface-variant truncate">
               Browse verified pharmacy listings
             </p>
@@ -335,7 +338,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             <button
               type="button"
               onClick={() => void refresh()}
-              className="min-h-[32px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
+              className="min-h-[44px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
             >
               Retry
             </button>
@@ -438,7 +441,8 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
           {/* Medicine search compares offers from every listed pharmacy. */}
           {activeTab === 'medicines' && (
-            <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+            <div id="nav-panel-medicines" role="tabpanel" aria-labelledby="nav-medicines" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+              <h2 className="font-headline text-headline-md text-on-surface">Medicines</h2>
               <div className="flex flex-col gap-gutter-md">
                 <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-sm text-on-surface">
@@ -639,7 +643,8 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
           {/* TAB 3: ROLE-SEPARATED CHATS */}
           {activeTab === 'chats' && (
-            <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+            <div id="nav-panel-chats" role="tabpanel" aria-labelledby="nav-chats" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+              <h2 className="font-headline text-headline-md text-on-surface">Chats</h2>
               <div className="grid grid-cols-2 gap-gutter-xs p-gutter-xs bg-surface-container rounded-md border border-outline-variant">
                 <button
                   type="button"
@@ -740,10 +745,12 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
                   <div ref={pharmaChatScrollRef} className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
                     {pharmaMessages.length === 0 && (
-                      <p className="font-body text-label-sm text-on-surface-variant">
-                        {pharmaTarget
-                          ? 'No messages yet. Say hello — the botica replies here.'
-                          : 'No conversation yet. Ping a botica or place a pre-order to start one.'}
+                      <p role="status" className="font-body text-label-sm text-on-surface-variant">
+                        {pharmaThreadLoading
+                          ? 'Loading messages…'
+                          : pharmaTarget
+                            ? 'No messages yet. Say hello — the botica replies here.'
+                            : 'No conversation yet. Ping a botica or place a pre-order to start one.'}
                       </p>
                     )}
                     {pharmaMessages.map((msg) => {
@@ -848,10 +855,12 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
                   <div ref={driverChatScrollRef} className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
                     {driverMessages.length === 0 && (
-                      <p className="font-body text-label-sm text-on-surface-variant">
-                        {driverTarget
-                          ? 'No messages yet.'
-                          : 'The rider chat opens once a rider accepts your order.'}
+                      <p role="status" className="font-body text-label-sm text-on-surface-variant">
+                        {driverThreadLoading
+                          ? 'Loading messages…'
+                          : driverTarget
+                            ? 'No messages yet.'
+                            : 'The rider chat opens once a rider accepts your order.'}
                       </p>
                     )}
                     {driverMessages.map((msg) => {

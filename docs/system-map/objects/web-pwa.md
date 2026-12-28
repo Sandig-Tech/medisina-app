@@ -20,7 +20,8 @@ The customer, pharmacist, and driver interfaces are separate feature slices insi
 - `src/lib/api.ts` attaches the session token to API calls, supports cancellation for stale search requests, uploads image files, and resolves private storage paths to signed URLs.
 - `src/store/medisinaStore.tsx` loads stock, pings, orders, and reminders through the API. Actions call API routes and update in-memory state. `refresh()` reloads lists without reloading `/me`.
 - `src/store/mappers.ts` converts database rows to display types and maps order or ping IDs to chat thread keys and query parameters.
-- `src/hooks/useThreadRealtime.ts` subscribes to the open chat thread, merges new messages by ID, and refetches after each subscribe ([ADR-0015](../../adr/0015-realtime-chat-delivery.md)).
+- `src/hooks/useThreadRealtime.ts` subscribes to the open chat thread, merges new messages by ID, and refetches after each subscribe ([ADR-0015](../../adr/0015-realtime-chat-delivery.md)). `MedisinaState.loadingThreads` records in-flight thread fetches, so chat surfaces in all three roles show "Loading messages" instead of "No messages yet" while the first page is in flight.
+- Screen structure is consistent across roles: each role shell titles the page with an `h1`, each top-level panel opens with an `h2`, and nav-driven `tabpanel`s are labelled by their bottom-navigation button. Bottom navigation marks the active tab with a bar and bold label as well as color and `aria-current`; controls keep a 44px minimum touch target and focus-visible outlines cover links and ARIA roles.
 - `src/features/shared/SignedImage.tsx` resolves private image paths through the API.
 - Synthetic records are defined only inside unit-test files. Production UI state and a new database start empty.
 - Customer and pharmacist stock searches call `GET /api/stock?q=...` after a debounce. The API scopes pharmacist results to the linked verified botica. Drivers do not request stock.

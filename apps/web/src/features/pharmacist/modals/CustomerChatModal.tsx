@@ -7,6 +7,7 @@ import { ActiveCustomerChat } from '../types';
 interface CustomerChatModalProps {
   customer: ActiveCustomerChat;
   messages: ChatMessage[];
+  threadLoading: boolean;
   onSendMessage: (customerId: string, text: string) => void;
   onClose: () => void;
 }
@@ -15,6 +16,7 @@ interface CustomerChatModalProps {
 export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
   customer,
   messages,
+  threadLoading,
   onSendMessage,
   onClose,
 }) => {
@@ -65,8 +67,8 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
 
         <div ref={chatScrollRef} className="flex flex-col gap-gutter-xs max-h-[240px] overflow-y-auto pr-gutter-xs" aria-live="polite">
           {messages.length === 0 ? (
-            <p className="font-body text-body-md text-on-surface-variant text-center py-gutter-lg">
-              No messages yet. Send a quick update below.
+            <p role="status" className="font-body text-body-md text-on-surface-variant text-center py-gutter-lg">
+              {threadLoading ? 'Loading messages…' : 'No messages yet. Send a quick update below.'}
             </p>
           ) : (
             messages.map((msg) => {

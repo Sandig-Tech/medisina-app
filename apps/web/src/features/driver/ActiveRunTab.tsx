@@ -50,7 +50,8 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
   onSelectActiveRun,
   onWithdrawRun,
 }) => (
-  <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+  <div id="nav-panel-run" role="tabpanel" aria-labelledby="nav-run" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+    <h2 className="font-headline text-headline-md text-on-surface">Active trip</h2>
     <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
       <div className="flex items-center justify-between gap-gutter-sm">
         <span title={activeOrder.orderNumber} className="font-mono text-mono-sm text-primary tabular-nums">
@@ -129,13 +130,12 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
             <button
               type="button"
               onClick={onWithdrawRun}
-              aria-label="Withdraw this run"
-              title="Withdraw this run"
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-error/30 bg-error-container/50 text-error transition-colors hover:bg-error-container"
+              className="inline-flex shrink-0 items-center gap-1 min-h-[44px] rounded-md border border-error/30 bg-error-container/50 px-gutter-sm font-label text-label-sm text-error transition-colors hover:bg-error-container"
             >
-              <span className="material-symbols-outlined" aria-hidden="true">
+              <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
                 assignment_return
               </span>
+              Withdraw
             </button>
           )}
         </div>

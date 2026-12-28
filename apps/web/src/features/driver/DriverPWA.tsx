@@ -31,6 +31,7 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     activeOrderId,
     driverQueue,
     threads,
+    loadingThreads,
     advanceDeliveryStep,
     confirmDelivery,
     acceptQueueTicket,
@@ -95,6 +96,7 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
     [selectedChatOrder]
   );
   const driverMessages = chatTarget ? (threads[threadKey(chatTarget)] ?? []) : [];
+  const threadLoading = chatTarget ? loadingThreads.includes(threadKey(chatTarget)) : false;
 
   useThreadRealtime(activeTab === 'chat' ? chatTarget : null);
 
@@ -300,7 +302,7 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
               <button
                 type="button"
                 onClick={() => void refresh()}
-                className="min-h-[32px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
+                className="min-h-[44px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
               >
                 Retry
               </button>
@@ -365,6 +367,7 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
                 activeOrder={selectedChatOrder}
                 activeOrders={activeRunOrders}
                 driverMessages={driverMessages}
+                threadLoading={threadLoading}
                 chatInput={chatInput}
                 onChatInputChange={setChatInput}
                 onSendChat={handleSendChat}

@@ -14,7 +14,7 @@ export const DriverProfilePanel: React.FC<{
     .reduce((sum, order) => sum + order.totalPrice, 0);
 
   return (
-    <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+    <div id="nav-panel-profile" role="tabpanel" aria-labelledby="nav-profile" className="mt-gutter-lg flex flex-col gap-gutter-md">
       <section className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg">
         <div className="flex items-center gap-gutter-md">
           <div className="grid size-14 place-items-center rounded-full bg-primary-container text-primary">

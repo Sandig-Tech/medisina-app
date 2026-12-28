@@ -28,7 +28,8 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
   }), [items, sortBy]);
 
   return (
-  <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+  <div id="nav-panel-inventory" role="tabpanel" aria-labelledby="nav-inventory" className="mt-gutter-lg flex flex-col gap-gutter-md">
+    <h2 className="font-headline text-headline-md text-on-surface">Inventory</h2>
     <div className="flex flex-wrap items-center gap-gutter-sm">
       <button
         type="button"

@@ -572,11 +572,15 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     loadThread: async (target) => {
       const viewer = viewerRef.current;
       if (!viewer) return;
+      const key = mappers.threadKey(target);
+      setState((prev) => ({
+        ...prev,
+        loadingThreads: prev.loadingThreads.includes(key) ? prev.loadingThreads : [...prev.loadingThreads, key],
+      }));
       try {
         const { messages } = await api<{ messages: MessageRow[] }>(
           `/messages?${mappers.threadQuery(target)}`
         );
-        const key = mappers.threadKey(target);
         setState((prev) => ({
           ...prev,
           error: null,
@@ -590,6 +594,11 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }));
       } catch (err) {
         setState((prev) => ({ ...prev, error: messageOf(err) }));
+      } finally {
+        setState((prev) => ({
+          ...prev,
+          loadingThreads: prev.loadingThreads.filter((loadingKey) => loadingKey !== key),
+        }));
       }
     },
 
