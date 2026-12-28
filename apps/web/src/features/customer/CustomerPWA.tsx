@@ -49,6 +49,9 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   } = useMedisina();
 
   const [activeTab, setActiveTab] = useState<CustomerTab>('home');
+  const [noticeVisible, setNoticeVisible] = useState(true);
+  const [catalogFilter, setCatalogFilter] = useState<'all' | 'rx' | 'otc'>('all');
+  const [catalogSort, setCatalogSort] = useState<'relevance' | 'name' | 'price-low' | 'price-high'>('relevance');
   const [profileSection, setProfileSection] = useState<ProfileSection>('details');
   const [chatChannel, setChatChannel] = useState<ChatChannel>('pharma');
   const [selectedOrderId, setSelectedOrderId] = useState('');
@@ -407,16 +410,19 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
           </section>
         )}
 
-        <aside
+        {noticeVisible && <aside
           role="note"
-          className="bg-warning-container text-on-warning-container border border-outline-variant rounded-md p-gutter-md"
+          className="flex items-start justify-between gap-gutter-sm bg-warning-container text-on-warning-container border border-outline-variant rounded-md p-gutter-md"
         >
           <p className="font-label text-label-sm">
             Orders, stock pings, and chats are sent to the pharmacy's system. Pharmacy staff must
             verify the original prescription and discount eligibility. Reminder actions are saved to
             your account but do not sound alarms yet.
           </p>
-        </aside>
+          <button type="button" aria-label="Dismiss notice" onClick={() => setNoticeVisible(false)} className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-on-warning-container/10">
+            <span className="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </aside>}
 
         <div>
           {activeTab === 'home' && (
@@ -454,6 +460,26 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     />
                   </div>
                 </label>
+
+                <div className="grid grid-cols-2 gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low p-gutter-sm">
+                  <label className="flex flex-col gap-1 font-label text-label-sm text-on-surface-variant">
+                    Type
+                    <select value={catalogFilter} onChange={(event) => setCatalogFilter(event.target.value as typeof catalogFilter)} className="min-h-[40px] rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm text-on-surface">
+                      <option value="all">All medicines</option>
+                      <option value="rx">Prescription</option>
+                      <option value="otc">Over the counter</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 font-label text-label-sm text-on-surface-variant">
+                    Sort by
+                    <select value={catalogSort} onChange={(event) => setCatalogSort(event.target.value as typeof catalogSort)} className="min-h-[40px] rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm text-on-surface">
+                      <option value="relevance">Recommended</option>
+                      <option value="name">Medicine name</option>
+                      <option value="price-low">Price: low to high</option>
+                      <option value="price-high">Price: high to low</option>
+                    </select>
+                  </label>
+                </div>
 
                 {/* Senior / PWD Discount Toggle */}
                 <div className="flex items-center justify-between gap-gutter-sm bg-surface-container-low border border-outline-variant rounded-md px-gutter-md py-gutter-sm">
@@ -515,7 +541,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     )}
                   </div>
                 ) : (
-                  stockItems.map((item) => {
+                  [...stockItems]
+                    .filter((item) => catalogFilter === 'all' || item.rxRequired === (catalogFilter === 'rx'))
+                    .sort((a, b) => catalogSort === 'name' ? a.medName.localeCompare(b.medName) : catalogSort === 'price-low' ? a.basePrice - b.basePrice : catalogSort === 'price-high' ? b.basePrice - a.basePrice : 0)
+                    .map((item) => {
                     const isConfirmed = item.status === 'confirmed';
                     return (
                       <article
@@ -602,7 +631,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                         </footer>
                       </article>
                     );
-                  })
+                    })
                 )}
               </section>
             </div>
@@ -879,8 +908,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               initialSection={activeTab === 'orders' ? 'orders' : profileSection}
               onSectionChange={(section) => {
                 setProfileSection(section);
-                // Leaving the Orders section moves with it to its own tab.
-                if (section !== 'orders') setActiveTab('profile');
               }}
               onSave={updateCustomerProfile}
               onLogout={onLogout}
@@ -960,6 +987,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               </div>
               <span className={`font-label text-label-sm shrink-0 ${modalItem.rxRequired && !resetaUploadPath ? 'text-error' : 'text-secondary'}`}>
                 {modalItem.rxRequired ? (resetaUploadPath ? 'Photo added' : 'Photo required') : 'Private upload'}
+              </span>
+              <span className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-md bg-primary px-gutter-sm font-label text-label-sm text-on-primary">
+                <span className="material-symbols-outlined text-body-md" aria-hidden="true">upload_file</span>
+                {resetaUploadPath ? 'Replace photo' : 'Choose photo'}
               </span>
               <input
                 type="file"
