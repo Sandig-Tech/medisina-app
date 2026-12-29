@@ -204,6 +204,45 @@ export const orderRouter = new Hono()
     return c.json({ order: data });
   })
 
+  /**
+   * POST /orders/:id/archive — pharmacy staff hide a delivered order from the
+   * work list. Soft archive only: the row stays for receipts and audit.
+   */
+  .post('/:id/archive', requireRole('pharmacist', 'admin'), requirePharmacy, async (c) => {
+    const auth = c.get('auth');
+    const orderId = c.req.param('id');
+    const sb = requireSupabase();
+    const { data: order, error: loadErr } = await sb
+      .from('orders_reservations')
+      .select('id, pharmacy_id, status, archived_at')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (loadErr) return dbError(c, loadErr.message);
+    if (!order) return fail(c, 404, 'NOT_FOUND', 'Order not found');
+    if (!isPharmacyStaff(auth, order.pharmacy_id as string)) {
+      return fail(c, 403, 'FORBIDDEN', 'This order belongs to another botica');
+    }
+    if (order.status !== 'delivered') {
+      return fail(c, 409, 'BAD_STATE', 'Only delivered orders can be archived');
+    }
+    // Already archived: succeed without moving the original timestamp.
+    if (order.archived_at) return c.json({ order: { id: order.id, archived_at: order.archived_at } });
+
+    const { data, error } = await sb
+      .from('orders_reservations')
+      .update({ archived_at: new Date().toISOString() })
+      .eq('id', orderId)
+      .is('archived_at', null)
+      .select('id, archived_at')
+      .maybeSingle();
+    if (error) return dbError(c, error.message);
+    if (!data) return fail(c, 409, 'BAD_STATE', 'Order changed; refresh and retry');
+
+    log.verbose('order archived', { order: orderId, by: auth.userId });
+    c.set('auditRecordId', orderId);
+    return c.json({ order: data });
+  })
+
   /** POST /orders/:id/accept — driver claims a verified order (-> dispatched, step 1). */
   .post('/:id/accept', requireRole('driver'), async (c) => {
     const auth = c.get('auth');
