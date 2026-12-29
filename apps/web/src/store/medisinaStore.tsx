@@ -247,6 +247,40 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
+  // Stable identity: the PWAs list this in effect deps, and it sets state itself.
+  const loadThread = useCallback(async (target: ThreadTarget) => {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    const key = mappers.threadKey(target);
+    setState((prev) => ({
+      ...prev,
+      loadingThreads: prev.loadingThreads.includes(key) ? prev.loadingThreads : [...prev.loadingThreads, key],
+    }));
+    try {
+      const { messages } = await api<{ messages: MessageRow[] }>(
+        `/messages?${mappers.threadQuery(target)}`
+      );
+      setState((prev) => ({
+        ...prev,
+        error: null,
+        threads: {
+          ...prev.threads,
+          [key]: mappers.mergeMessages(
+            prev.threads[key] ?? [],
+            messages.map((message) => mappers.mapMessage(message, viewer.id))
+          ),
+        },
+      }));
+    } catch (err) {
+      setState((prev) => ({ ...prev, error: messageOf(err) }));
+    } finally {
+      setState((prev) => ({
+        ...prev,
+        loadingThreads: prev.loadingThreads.filter((loadingKey) => loadingKey !== key),
+      }));
+    }
+  }, []);
+
   /** Background reload: no spinner, and the current search is left alone. */
   const pingsRequestRef = useRef(0);
   const reloadPings = useCallback(async () => {
