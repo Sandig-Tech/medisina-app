@@ -200,7 +200,7 @@ const ChatContent: React.FC<ChatTabProps> = ({
         <button
           type="button"
           onClick={onOpenRun}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-gutter-xs rounded-md border border-primary/20 bg-primary-container px-gutter-md font-label text-label-md text-primary transition-colors hover:bg-primary-container/80"
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-gutter-xs rounded-md bg-primary px-gutter-md font-label text-label-md text-on-primary transition-colors hover:bg-primary/90"
         >
           <span className="material-symbols-outlined" aria-hidden="true">route</span>
           View this run
