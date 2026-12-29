@@ -28,7 +28,7 @@ export const PharmacistHeader: React.FC<PharmacistHeaderProps> = ({
           {pharmacyName}
         </h1>
         <p className="font-mono text-mono-sm text-on-surface-variant truncate">
-          {live ? 'Live backend' : 'Backend not configured'}
+          {live ? 'Connected to Server' : 'Unable to connect the server'}
         </p>
       </div>
     </div>
@@ -50,7 +50,7 @@ export const PharmacistHeader: React.FC<PharmacistHeaderProps> = ({
         <span>{smsFallbackActive ? 'SMS Fallback Active' : 'SMS Ready'}</span>
       </button>
       <span className={`hidden sm:inline-flex shrink-0 rounded-full px-gutter-sm py-gutter-xs font-label text-label-sm ${live ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'}`}>
-        {live ? 'Live' : 'Setup required'}
+        {live ? 'Online' : 'Setup required'}
       </span>
     </div>
   </header>
