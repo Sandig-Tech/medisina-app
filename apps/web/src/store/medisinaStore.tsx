@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { useAuth, type Profile } from '../auth/AuthProvider';
+import { useLiveData } from '../hooks/useLiveData';
 import { ApiRequestError, api } from '../lib/api';
 import { isLive } from '../lib/supabase';
 import { INITIAL_STATE } from './initialState';
@@ -245,6 +246,30 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setState((prev) => ({ ...prev, error: messageOf(err) }));
     }
   }, []);
+
+  /** Background reload: no spinner, and the current search is left alone. */
+  const pingsRequestRef = useRef(0);
+  const reloadPings = useCallback(async () => {
+    const viewerId = viewerRef.current?.id;
+    if (!viewerId) return;
+    const request = ++pingsRequestRef.current;
+    try {
+      const res = await api<{ pings: PingRow[] }>('/pings');
+      // Drop a response overtaken by a newer one or by an account switch.
+      if (request !== pingsRequestRef.current || viewerRef.current?.id !== viewerId) return;
+      const pings = res.pings.map(mappers.mapPing);
+      const pending = new Set(pings.filter((p) => p.status === 'pending').map((p) => p.stockItemId));
+      setState((prev) => ({
+        ...prev,
+        pings,
+        stockItems: prev.stockItems.map((item) => ({ ...item, pingSent: pending.has(item.id) })),
+      }));
+    } catch (err) {
+      console.warn('live data: could not reload pings', err);
+    }
+  }, []);
+
+  useLiveData(profile, reloadPings);
 
   const value: MedisinaContextValue = {
     ...state,
