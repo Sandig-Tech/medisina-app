@@ -12,6 +12,7 @@ interface PrescriptionsPanelProps {
   onRejectOrder: (orderId: string, reason: string) => void;
   onZoomOrder: (order: ResetaOrder) => void;
   onOpenChat: (chat: ActiveCustomerChat) => void;
+  onArchiveOrder: (orderId: string) => Promise<void>;
   onNotify: (message: string) => void;
 }
 
@@ -31,6 +32,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
   onRejectOrder,
   onZoomOrder,
   onOpenChat,
+  onArchiveOrder,
   onNotify,
 }) => {
   const [expandedRejectOrderId, setExpandedRejectOrderId] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
   const filteredOrders = useMemo(() => {
     const q = query.trim().toLowerCase();
     return orders
+      .filter((order) => order.archivedAt == null)
       .filter((order) => {
         if (statusFilter === 'pending' && order.rxStatus !== 'needs_verification') return false;
         if (statusFilter === 'verified' && order.rxStatus !== 'verified') return false;
@@ -84,6 +87,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
           const isVerified = order.rxStatus === 'verified';
           const isRejected = order.rxStatus === 'rejected';
           const isNeedsVerification = order.rxStatus === 'needs_verification';
+          const isCompleted = order.deliveryStep === 4;
           const isExpanded = expandedOrderIds.includes(order.id);
           const isRejectExpanded = expandedRejectOrderId === order.id;
 
@@ -112,14 +116,16 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                 <div className="flex items-center gap-gutter-xs shrink-0">
                   <span
                     className={`font-label text-label-sm px-gutter-sm py-gutter-xs rounded-DEFAULT whitespace-nowrap ${
-                      isVerified
-                        ? 'bg-primary text-on-primary'
-                        : isRejected
-                        ? 'bg-error-container text-on-error-container'
-                        : 'bg-warning-container text-on-warning-container'
+                      isCompleted
+                        ? 'bg-success-container text-on-success-container'
+                        : isVerified
+                          ? 'bg-primary text-on-primary'
+                          : isRejected
+                            ? 'bg-error-container text-on-error-container'
+                            : 'bg-warning-container text-on-warning-container'
                     }`}
                   >
-                    {isVerified ? 'Verified' : isRejected ? 'Flagged / Rejected' : 'Pending'}
+                    {isCompleted ? 'Completed' : isVerified ? 'Verified' : isRejected ? 'Flagged / Rejected' : 'Pending'}
                   </span>
                   <span
                     className="material-symbols-outlined text-title-md text-on-surface-variant"
@@ -172,7 +178,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                     </div>
                   )}
 
-                  {isNeedsVerification ? (
+                  {isNeedsVerification && (
                     <div className="flex flex-col gap-gutter-sm">
                       <div className="grid grid-cols-2 gap-gutter-sm">
                         <button
@@ -184,7 +190,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                           }}
                           className="min-h-[48px] px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90 transition-colors"
                         >
-                          Log Pharmacist Verification
+                          Confirm and Log
                         </button>
                         <button
                           type="button"
@@ -220,14 +226,6 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                         </div>
                       )}
                     </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-65"
-                    >
-                      {isVerified ? 'Verification Logged (RA 10173)' : 'Flagged / Rejected'}
-                    </button>
                   )}
 
                   <button
@@ -251,6 +249,26 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                     </span>
                     <span>Chat with {order.patientName}</span>
                   </button>
+                  {isCompleted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            `Archive order ${order.orderNumber}? This hides it from your work list but keeps the receipt and audit trail.`
+                          )
+                        ) {
+                          void onArchiveOrder(order.id);
+                        }
+                      }}
+                      className="min-h-[44px] w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-error text-on-error font-label text-label-sm hover:bg-error/90"
+                    >
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        archive
+                      </span>
+                      <span>Archive</span>
+                    </button>
+                  )}
                 </div>
               )}
             </article>

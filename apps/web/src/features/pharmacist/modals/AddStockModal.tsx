@@ -43,6 +43,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
   const [uploading, setUploading] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [captureStartedAt, setCaptureStartedAt] = useState<number | null>(null);
 
   const [medName, setMedName] = useState('');
@@ -78,29 +79,31 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (uploading || publishing) return;
+    const errors: Record<string, string> = {};
     if (!medName.trim()) {
-      setPublishError('Enter the medicine name.');
-      return;
+      errors.medName = 'Enter a generic medicine name and strength.';
+    } else if (medName.trim().length > 120) {
+      errors.medName = 'Use 120 characters or fewer.';
     }
     if (!dosage.trim()) {
-      setPublishError('Enter the recommended dosage.');
-      return;
+      errors.dosage = 'Enter the recommended dosage.';
+    } else if (dosage.trim().length > 120) {
+      errors.dosage = 'Use 120 characters or fewer.';
     }
     const parsedCount = Number(stockCount);
     const parsedPrice = Number(unitPrice);
     const parsedThreshold = Number(reorderThreshold);
     if (!Number.isInteger(parsedCount) || parsedCount < 1) {
-      setPublishError('Enter a whole-number quantity greater than zero.');
-      return;
+      errors.stockCount = 'Enter a whole-number quantity greater than zero.';
     }
-    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-      setPublishError('Enter a price greater than zero.');
-      return;
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999999.99) {
+      errors.unitPrice = 'Enter a price from ₱0.01 to ₱99,999,999.99.';
     }
     if (!Number.isInteger(parsedThreshold) || parsedThreshold < 1) {
-      setPublishError('Enter a whole-number low-stock alert greater than zero.');
-      return;
+      errors.reorderThreshold = 'Enter a whole-number alert greater than zero.';
     }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     setPublishError(null);
 
     // Shelf photo goes to the private bucket first; the API stores the path.
@@ -136,7 +139,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
         photoUrl,
       });
       if (!result.success) {
-        setPublishError(result.error);
+        setPublishError('error' in result ? result.error : 'Stock could not be published. Try again.');
         return;
       }
 
@@ -255,8 +258,11 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
                 required
                 value={medName}
                 onChange={(e) => setMedName(e.target.value)}
+                maxLength={120}
+                aria-invalid={Boolean(fieldErrors.medName)}
                 className="w-full min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
               />
+              {fieldErrors.medName && <span role="alert" className="font-body text-label-sm text-error">{fieldErrors.medName}</span>}
             </label>
 
             <label className="flex flex-col gap-gutter-xs">
@@ -340,8 +346,10 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
                   required
                   value={stockCount}
                   onChange={(e) => setStockCount(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.stockCount)}
                   className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums"
                 />
+                {fieldErrors.stockCount && <span role="alert" className="font-body text-label-sm text-error">{fieldErrors.stockCount}</span>}
               </label>
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-sm text-on-surface">Unit price (₱) *</span>
@@ -349,11 +357,14 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
                   type="number"
                   min={0.01}
                   step={0.01}
+                  max={99999999.99}
                   required
                   value={unitPrice}
                   onChange={(e) => setUnitPrice(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.unitPrice)}
                   className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant money-amount text-mono-md text-on-surface"
                 />
+                {fieldErrors.unitPrice && <span role="alert" className="font-body text-label-sm text-error">{fieldErrors.unitPrice}</span>}
               </label>
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-sm text-on-surface">Low Alert</span>
@@ -362,8 +373,10 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
                   min={1}
                   value={reorderThreshold}
                   onChange={(e) => setReorderThreshold(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.reorderThreshold)}
                   className="w-full min-h-[44px] px-gutter-sm rounded-md bg-surface-container-low border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums"
                 />
+                {fieldErrors.reorderThreshold && <span role="alert" className="font-body text-label-sm text-error">{fieldErrors.reorderThreshold}</span>}
               </label>
             </div>
 
@@ -401,8 +414,11 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
                 required
                 value={dosage}
                 onChange={(e) => setDosage(e.target.value)}
+                maxLength={120}
+                aria-invalid={Boolean(fieldErrors.dosage)}
                 className="w-full min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface"
               />
+              {fieldErrors.dosage && <span role="alert" className="font-body text-label-sm text-error">{fieldErrors.dosage}</span>}
             </label>
             <div className="flex flex-wrap gap-gutter-xs" aria-label="Dosage quick presets">
               {DOSAGE_PRESET_CHIPS.map((chip) => (

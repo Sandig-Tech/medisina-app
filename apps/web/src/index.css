@@ -160,10 +160,14 @@
     cursor: pointer;
   }
 
+  a:focus-visible,
   button:focus-visible,
   input:focus-visible,
   select:focus-visible,
-  textarea:focus-visible {
+  textarea:focus-visible,
+  [role="button"]:focus-visible,
+  [role="tab"]:focus-visible,
+  [role="switch"]:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }

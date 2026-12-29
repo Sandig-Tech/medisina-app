@@ -65,7 +65,8 @@ export const QueueTab: React.FC<QueueTabProps> = ({
   };
 
   return (
-    <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+    <div id="nav-panel-queue" role="tabpanel" aria-labelledby="nav-queue" className="mt-gutter-lg flex flex-col gap-gutter-md">
+      <h2 className="font-headline text-headline-md text-on-surface">Delivery queue</h2>
       <div
         className="grid grid-cols-3 gap-gutter-xs rounded-md border border-outline-variant bg-surface-container p-gutter-xs"
         role="group"

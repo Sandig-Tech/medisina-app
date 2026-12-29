@@ -1,11 +1,13 @@
 import React, { type FormEvent } from 'react';
 import type { ChatMessage, ResetaOrder } from '../../store/medisinaStore';
 import { displayOrderNumber } from '../../store/mappers';
+import { useChatAutoScroll } from '../../hooks/useChatAutoScroll';
 
 interface ChatTabProps {
   activeOrder?: ResetaOrder;
   activeOrders: ResetaOrder[];
   driverMessages: ChatMessage[];
+  threadLoading: boolean;
   chatInput: string;
   onChatInputChange: (value: string) => void;
   onSendChat: (event: FormEvent) => void;
@@ -24,6 +26,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   activeOrder,
   activeOrders,
   driverMessages,
+  threadLoading,
   chatInput,
   onChatInputChange,
   onSendChat,
@@ -31,7 +34,37 @@ export const ChatTab: React.FC<ChatTabProps> = ({
   onSelectOrder,
   onOpenRun,
 }) => (
-  <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+  <ChatContent
+    activeOrder={activeOrder}
+    activeOrders={activeOrders}
+    driverMessages={driverMessages}
+    threadLoading={threadLoading}
+    chatInput={chatInput}
+    onChatInputChange={onChatInputChange}
+    onSendChat={onSendChat}
+    onSendQuickReply={onSendQuickReply}
+    onSelectOrder={onSelectOrder}
+    onOpenRun={onOpenRun}
+  />
+);
+
+const ChatContent: React.FC<ChatTabProps> = ({
+  activeOrder,
+  activeOrders,
+  driverMessages,
+  threadLoading,
+  chatInput,
+  onChatInputChange,
+  onSendChat,
+  onSendQuickReply,
+  onSelectOrder,
+  onOpenRun,
+}) => {
+  const chatScrollRef = useChatAutoScroll(driverMessages);
+
+  return (
+  <div id="nav-panel-chat" role="tabpanel" aria-labelledby="nav-chat" className="mt-gutter-lg flex flex-col gap-gutter-md">
+    <h2 className="font-headline text-headline-md text-on-surface">Chats</h2>
     {!activeOrder ? (
       <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-lg text-center">
         <p className="font-body text-body-md text-on-surface-variant">
@@ -98,9 +131,11 @@ export const ChatTab: React.FC<ChatTabProps> = ({
           </span>
         </header>
 
-        <div className="flex max-h-[260px] flex-col gap-gutter-sm overflow-y-auto pr-gutter-xs" aria-live="polite">
+        <div ref={chatScrollRef} className="flex max-h-[260px] flex-col gap-gutter-sm overflow-y-auto pr-gutter-xs" aria-live="polite">
           {driverMessages.length === 0 && (
-            <p className="font-body text-label-sm text-on-surface-variant">No messages yet.</p>
+            <p role="status" className="font-body text-label-sm text-on-surface-variant">
+              {threadLoading ? 'Loading messages…' : 'No messages yet.'}
+            </p>
           )}
           {driverMessages.map((message) => (
             <div
@@ -165,11 +200,13 @@ export const ChatTab: React.FC<ChatTabProps> = ({
         <button
           type="button"
           onClick={onOpenRun}
-          className="min-h-[44px] self-start px-gutter-sm font-label text-label-sm text-primary hover:underline"
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-gutter-xs rounded-md bg-primary px-gutter-md font-label text-label-md text-on-primary transition-colors hover:bg-primary/90"
         >
+          <span className="material-symbols-outlined" aria-hidden="true">route</span>
           View this run
         </button>
       </div>
     )}
   </div>
-);
+  );
+};

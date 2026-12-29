@@ -14,9 +14,9 @@ export const DriverHeader: React.FC<DriverHeaderProps> = ({ name, deliveryStep }
         </span>
       </div>
       <div className="min-w-0">
-        <h2 className="font-headline text-title-md text-on-surface truncate">
+        <h1 className="font-headline text-title-md text-on-surface truncate">
           {name} · Rider
-        </h2>
+        </h1>
         <p className="font-body text-label-sm text-on-surface-variant truncate">
           Delivery queue and assigned orders
         </p>

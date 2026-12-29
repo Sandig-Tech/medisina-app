@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { StockItem } from '../../store/medisinaStore';
 import { SignedImage } from '../shared/SignedImage';
 
@@ -19,8 +19,17 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
   onSearchChange,
   onOpenAddStock,
   onAdjustCount,
-}) => (
-  <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+}) => {
+  const [sortBy, setSortBy] = useState<'name' | 'price' | 'stock'>('name');
+  const sortedItems = useMemo(() => [...items].sort((a, b) => {
+    if (sortBy === 'price') return a.basePrice - b.basePrice;
+    if (sortBy === 'stock') return a.stockCount - b.stockCount;
+    return a.medName.localeCompare(b.medName);
+  }), [items, sortBy]);
+
+  return (
+  <div id="nav-panel-inventory" role="tabpanel" aria-labelledby="nav-inventory" className="mt-gutter-lg flex flex-col gap-gutter-md">
+    <h2 className="font-headline text-headline-md text-on-surface">Inventory</h2>
     <div className="flex flex-wrap items-center gap-gutter-sm">
       <button
         type="button"
@@ -63,6 +72,15 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
       </div>
     </div>
 
+    <label className="flex items-center gap-gutter-sm font-label text-label-sm text-on-surface-variant">
+      Sort inventory
+      <select aria-label="Sort inventory" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="min-h-[40px] rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm text-on-surface">
+        <option value="name">Name</option>
+        <option value="price">Price: low to high</option>
+        <option value="stock">Stock: low to high</option>
+      </select>
+    </label>
+
     {loading ? (
       <p role="status" className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
         Searching your botica&apos;s inventory…
@@ -86,7 +104,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
       </div>
     ) : (
       <div className="grid grid-cols-1 gap-gutter-sm">
-        {items.map((item) => {
+        {sortedItems.map((item) => {
           return (
             <article
               key={item.id}
@@ -180,4 +198,5 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
       </div>
     )}
   </div>
-);
+  );
+};

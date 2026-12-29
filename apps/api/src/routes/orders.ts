@@ -353,40 +353,29 @@ export const orderRouter = new Hono()
 
   /**
    * POST /orders/:id/decline — driver passes on a queue ticket. The order
-   * returns to every other rider and stops being offered to this one.
+   * returns to every other rider, and the customer and pharmacy get a chat notice.
    */
   .post('/:id/decline', requireRole('driver'), async (c) => {
     const auth = c.get('auth');
     const orderId = c.req.param('id');
     const sb = requireSupabase();
-
-    const { data: order, error: loadErr } = await sb
-      .from('orders_reservations')
-      .select('id, status, driver_id, declined_driver_ids')
-      .eq('id', orderId)
-      .maybeSingle();
-    if (loadErr) return dbError(c, loadErr.message);
-    if (!order) return fail(c, 404, 'NOT_FOUND', 'Order not found');
-    if (order.status !== 'verified' || order.driver_id !== null) {
+    const { data, error } = await sb.rpc('decline_driver_order_with_notice', {
+      p_order_id: orderId,
+      p_driver_id: auth.userId,
+    });
+    if (error) return dbError(c, error.message);
+    const result = data as { status: string; order?: { id: string } } | null;
+    if (result?.status === 'not_found') return fail(c, 404, 'NOT_FOUND', 'Order not found');
+    if (result?.status === 'bad_state') {
       return fail(c, 409, 'BAD_STATE', 'Order is no longer in the open queue');
     }
-    const already = (order.declined_driver_ids as string[] | null) ?? [];
-    if (already.includes(auth.userId)) return c.json({ order: { id: order.id } });
-
-    const { data, error } = await sb
-      .from('orders_reservations')
-      .update({ declined_driver_ids: [...already, auth.userId] })
-      .eq('id', orderId)
-      .eq('status', 'verified')
-      .is('driver_id', null)
-      .select('id')
-      .maybeSingle();
-    if (error) return dbError(c, error.message);
-    if (!data) return fail(c, 409, 'BAD_STATE', 'Order changed; refresh and retry');
+    if (result?.status !== 'ok' && result?.status !== 'already_declined') {
+      return dbError(c, 'Unexpected decline_driver_order_with_notice status');
+    }
 
     log.verbose('queue ticket declined', { order: orderId, driver: auth.userId });
     c.set('auditRecordId', orderId);
-    return c.json({ order: data });
+    return c.json({ order: result.order ?? { id: orderId } });
   })
 
   /**

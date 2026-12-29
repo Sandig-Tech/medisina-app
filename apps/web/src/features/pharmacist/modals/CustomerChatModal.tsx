@@ -1,11 +1,13 @@
 ﻿import React, { useState } from 'react';
 import { ChatMessage } from '../../../store/medisinaStore';
+import { useChatAutoScroll } from '../../../hooks/useChatAutoScroll';
 import { CHAT_QUICK_REPLIES } from '../formConstants';
 import { ActiveCustomerChat } from '../types';
 
 interface CustomerChatModalProps {
   customer: ActiveCustomerChat;
   messages: ChatMessage[];
+  threadLoading: boolean;
   onSendMessage: (customerId: string, text: string) => void;
   onClose: () => void;
 }
@@ -14,10 +16,12 @@ interface CustomerChatModalProps {
 export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
   customer,
   messages,
+  threadLoading,
   onSendMessage,
   onClose,
 }) => {
   const [chatInput, setChatInput] = useState('');
+  const chatScrollRef = useChatAutoScroll(messages);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,10 +65,10 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
           </button>
         </div>
 
-        <div className="flex flex-col gap-gutter-xs max-h-[240px] overflow-y-auto pr-gutter-xs">
+        <div ref={chatScrollRef} className="flex flex-col gap-gutter-xs max-h-[240px] overflow-y-auto pr-gutter-xs" aria-live="polite">
           {messages.length === 0 ? (
-            <p className="font-body text-body-md text-on-surface-variant text-center py-gutter-lg">
-              No messages yet. Send a quick update below.
+            <p role="status" className="font-body text-body-md text-on-surface-variant text-center py-gutter-lg">
+              {threadLoading ? 'Loading messages…' : 'No messages yet. Send a quick update below.'}
             </p>
           ) : (
             messages.map((msg) => {
@@ -97,7 +101,7 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
             <button
               key={chip}
               type="button"
-              onClick={() => onSendMessage(customer.customerId, chip)}
+              onClick={() => setChatInput(chip)}
               className="min-h-[36px] px-gutter-sm py-gutter-xs rounded-DEFAULT bg-surface-container border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container-high transition-colors"
             >
               {chip}

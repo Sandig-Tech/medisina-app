@@ -7,6 +7,7 @@ import {
   type ThreadTarget,
 } from '../../store/medisinaStore';
 import { useThreadRealtime } from '../../hooks/useThreadRealtime';
+import { useChatAutoScroll } from '../../hooks/useChatAutoScroll';
 import { displayOrderNumber } from '../../store/mappers';
 import { HomePanel } from './HomePanel';
 import { ProfilePanel } from './ProfilePanel';
@@ -36,6 +37,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
     reminders,
     customerProfile,
     threads,
+    loadingThreads,
     pingBotica,
     createPreorder,
     markReminderTaken,
@@ -48,6 +50,9 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
   } = useMedisina();
 
   const [activeTab, setActiveTab] = useState<CustomerTab>('home');
+  const [noticeVisible, setNoticeVisible] = useState(true);
+  const [catalogFilter, setCatalogFilter] = useState<'all' | 'rx' | 'otc'>('all');
+  const [catalogSort, setCatalogSort] = useState<'relevance' | 'name' | 'price-low' | 'price-high'>('relevance');
   const [profileSection, setProfileSection] = useState<ProfileSection>('details');
   const [chatChannel, setChatChannel] = useState<ChatChannel>('pharma');
   const [selectedOrderId, setSelectedOrderId] = useState('');
@@ -134,6 +139,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
   const pharmaMessages = pharmaTarget ? (threads[threadKey(pharmaTarget)] ?? []) : [];
   const driverMessages = driverTarget ? (threads[threadKey(driverTarget)] ?? []) : [];
+  const pharmaThreadLoading = pharmaTarget ? loadingThreads.includes(threadKey(pharmaTarget)) : false;
+  const driverThreadLoading = driverTarget ? loadingThreads.includes(threadKey(driverTarget)) : false;
+  const pharmaChatScrollRef = useChatAutoScroll(pharmaMessages);
+  const driverChatScrollRef = useChatAutoScroll(driverMessages);
 
   useThreadRealtime(
     activeTab === 'chats' ? (chatChannel === 'pharma' ? pharmaTarget : driverTarget) : null
@@ -296,7 +305,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             </span>
           </div>
           <div className="min-w-0">
-            <h2 className="font-headline text-title-md text-on-surface truncate">Medisina</h2>
+            <h1 className="font-headline text-title-md text-on-surface truncate">Medisina</h1>
             <p className="font-body text-label-sm text-on-surface-variant truncate">
               Browse verified pharmacy listings
             </p>
@@ -329,7 +338,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             <button
               type="button"
               onClick={() => void refresh()}
-              className="min-h-[32px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
+              className="min-h-[44px] shrink-0 rounded-md border border-on-error-container/30 px-gutter-sm font-label text-label-sm text-on-error-container"
             >
               Retry
             </button>
@@ -404,16 +413,19 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
           </section>
         )}
 
-        <aside
+        {noticeVisible && <aside
           role="note"
-          className="bg-warning-container text-on-warning-container border border-outline-variant rounded-md p-gutter-md"
+          className="flex items-start justify-between gap-gutter-sm bg-warning-container text-on-warning-container border border-outline-variant rounded-md p-gutter-md"
         >
           <p className="font-label text-label-sm">
             Orders, stock pings, and chats are sent to the pharmacy's system. Pharmacy staff must
             verify the original prescription and discount eligibility. Reminder actions are saved to
             your account but do not sound alarms yet.
           </p>
-        </aside>
+          <button type="button" aria-label="Dismiss notice" onClick={() => setNoticeVisible(false)} className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-on-warning-container/10">
+            <span className="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </aside>}
 
         <div>
           {activeTab === 'home' && (
@@ -429,7 +441,8 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
           {/* Medicine search compares offers from every listed pharmacy. */}
           {activeTab === 'medicines' && (
-            <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+            <div id="nav-panel-medicines" role="tabpanel" aria-labelledby="nav-medicines" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+              <h2 className="font-headline text-headline-md text-on-surface">Medicines</h2>
               <div className="flex flex-col gap-gutter-md">
                 <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-sm text-on-surface">
@@ -451,6 +464,26 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     />
                   </div>
                 </label>
+
+                <div className="grid grid-cols-2 gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low p-gutter-sm">
+                  <label className="flex flex-col gap-1 font-label text-label-sm text-on-surface-variant">
+                    Type
+                    <select value={catalogFilter} onChange={(event) => setCatalogFilter(event.target.value as typeof catalogFilter)} className="min-h-[40px] rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm text-on-surface">
+                      <option value="all">All medicines</option>
+                      <option value="rx">Prescription</option>
+                      <option value="otc">Over the counter</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 font-label text-label-sm text-on-surface-variant">
+                    Sort by
+                    <select value={catalogSort} onChange={(event) => setCatalogSort(event.target.value as typeof catalogSort)} className="min-h-[40px] rounded-md border border-outline-variant bg-surface-container-lowest px-gutter-sm text-on-surface">
+                      <option value="relevance">Recommended</option>
+                      <option value="name">Medicine name</option>
+                      <option value="price-low">Price: low to high</option>
+                      <option value="price-high">Price: high to low</option>
+                    </select>
+                  </label>
+                </div>
 
                 {/* Senior / PWD Discount Toggle */}
                 <div className="flex items-center justify-between gap-gutter-sm bg-surface-container-low border border-outline-variant rounded-md px-gutter-md py-gutter-sm">
@@ -512,7 +545,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     )}
                   </div>
                 ) : (
-                  stockItems.map((item) => {
+                  [...stockItems]
+                    .filter((item) => catalogFilter === 'all' || item.rxRequired === (catalogFilter === 'rx'))
+                    .sort((a, b) => catalogSort === 'name' ? a.medName.localeCompare(b.medName) : catalogSort === 'price-low' ? a.basePrice - b.basePrice : catalogSort === 'price-high' ? b.basePrice - a.basePrice : 0)
+                    .map((item) => {
                     const isConfirmed = item.status === 'confirmed';
                     return (
                       <article
@@ -599,7 +635,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                         </footer>
                       </article>
                     );
-                  })
+                    })
                 )}
               </section>
             </div>
@@ -607,7 +643,8 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
 
           {/* TAB 3: ROLE-SEPARATED CHATS */}
           {activeTab === 'chats' && (
-            <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+            <div id="nav-panel-chats" role="tabpanel" aria-labelledby="nav-chats" className="mt-gutter-lg flex flex-col gap-gutter-lg">
+              <h2 className="font-headline text-headline-md text-on-surface">Chats</h2>
               <div className="grid grid-cols-2 gap-gutter-xs p-gutter-xs bg-surface-container rounded-md border border-outline-variant">
                 <button
                   type="button"
@@ -706,12 +743,14 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     </span>
                   </div>
 
-                  <div className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
+                  <div ref={pharmaChatScrollRef} className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
                     {pharmaMessages.length === 0 && (
-                      <p className="font-body text-label-sm text-on-surface-variant">
-                        {pharmaTarget
-                          ? 'No messages yet. Say hello — the botica replies here.'
-                          : 'No conversation yet. Ping a botica or place a pre-order to start one.'}
+                      <p role="status" className="font-body text-label-sm text-on-surface-variant">
+                        {pharmaThreadLoading
+                          ? 'Loading messages…'
+                          : pharmaTarget
+                            ? 'No messages yet. Say hello — the botica replies here.'
+                            : 'No conversation yet. Ping a botica or place a pre-order to start one.'}
                       </p>
                     )}
                     {pharmaMessages.map((msg) => {
@@ -814,12 +853,14 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     </div>
                   )}
 
-                  <div className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
+                  <div ref={driverChatScrollRef} className="flex flex-col gap-gutter-sm max-h-[260px] overflow-y-auto pr-gutter-xs">
                     {driverMessages.length === 0 && (
-                      <p className="font-body text-label-sm text-on-surface-variant">
-                        {driverTarget
-                          ? 'No messages yet.'
-                          : 'The rider chat opens once a rider accepts your order.'}
+                      <p role="status" className="font-body text-label-sm text-on-surface-variant">
+                        {driverThreadLoading
+                          ? 'Loading messages…'
+                          : driverTarget
+                            ? 'No messages yet.'
+                            : 'The rider chat opens once a rider accepts your order.'}
                       </p>
                     )}
                     {driverMessages.map((msg) => {
@@ -876,8 +917,6 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               initialSection={activeTab === 'orders' ? 'orders' : profileSection}
               onSectionChange={(section) => {
                 setProfileSection(section);
-                // Leaving the Orders section moves with it to its own tab.
-                if (section !== 'orders') setActiveTab('profile');
               }}
               onSave={updateCustomerProfile}
               onLogout={onLogout}
@@ -957,6 +996,10 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               </div>
               <span className={`font-label text-label-sm shrink-0 ${modalItem.rxRequired && !resetaUploadPath ? 'text-error' : 'text-secondary'}`}>
                 {modalItem.rxRequired ? (resetaUploadPath ? 'Photo added' : 'Photo required') : 'Private upload'}
+              </span>
+              <span className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-md bg-primary px-gutter-sm font-label text-label-sm text-on-primary">
+                <span className="material-symbols-outlined text-body-md" aria-hidden="true">upload_file</span>
+                {resetaUploadPath ? 'Replace photo' : 'Choose photo'}
               </span>
               <input
                 type="file"

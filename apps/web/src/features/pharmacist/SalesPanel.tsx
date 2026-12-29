@@ -6,9 +6,9 @@ export const SalesPanel: React.FC<{ orders: ResetaOrder[] }> = ({ orders }) => {
   const completedOrders = orders.filter((order) => order.deliveryStep === 4 && order.rxStatus === 'verified');
 
   return (
-    <div role="tabpanel" className="mt-gutter-lg flex flex-col gap-gutter-md">
+    <div id="nav-panel-sales" role="tabpanel" aria-labelledby="nav-sales" className="mt-gutter-lg flex flex-col gap-gutter-md">
       <div className="rounded-md bg-primary-container p-gutter-md text-on-primary-container">
-        <p className="font-label text-label-sm uppercase tracking-wide">Sales</p>
+        <h2 className="font-label text-label-sm uppercase tracking-wide">Sales</h2>
         <p className="mt-1 font-display text-headline-lg">{completedOrders.length} completed orders</p>
         <p className="mt-1 font-body text-label-sm">Computed from completed deliveries. No payment is processed online.</p>
       </div>
