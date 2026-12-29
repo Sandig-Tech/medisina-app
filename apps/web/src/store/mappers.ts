@@ -84,8 +84,9 @@ export interface OrderRow {
   pickup_pin?: string | null;
   total_price: number;
   created_at: string;
+  archived_at?: string | null;
   pharmacies?: PharmacyRow | PharmacyRow[] | null;
-  users?: { name?: string | null } | { name?: string | null }[] | null;
+  driver?: { name?: string | null } | { name?: string | null }[] | null;
   store_inventory?: {
     unit_price?: number;
     medicines?: MedicineRow | MedicineRow[] | null;
@@ -223,6 +224,7 @@ export function mapPing(row: PingRow): StockPing {
 
 export function mapOrder(row: OrderRow, opts: { includePin: boolean }): ResetaOrder {
   const pharmacy = first(row.pharmacies);
+  const driver = first(row.driver);
   const inventory = first(row.store_inventory);
   const med = first(inventory?.medicines);
   const shortMed = medName(med);
@@ -243,6 +245,7 @@ export function mapOrder(row: OrderRow, opts: { includePin: boolean }): ResetaOr
     medSummary: `${shortMed} (${row.quantity})`,
     shortMed,
     patientName: row.patient_name ?? '',
+    ...(driver?.name ? { driverName: driver.name } : {}),
     caregiverName: row.caregiver_name ?? '',
     dropoffAddress: row.dropoff_address ?? '',
     contactPhone: row.contact_phone ?? '',
@@ -254,6 +257,7 @@ export function mapOrder(row: OrderRow, opts: { includePin: boolean }): ResetaOr
     ...(row.reject_reason ? { rejectionReason: row.reject_reason } : {}),
     ...(row.rx_image_url ? { rxImageUrl: row.rx_image_url } : {}),
     createdAt: Date.parse(row.created_at),
+    ...(row.archived_at ? { archivedAt: Date.parse(row.archived_at) } : {}),
     deliveryStep: (row.delivery_step as 1 | 2 | 3 | 4) ?? 1,
     ...(row.confirmation_requested_at ? { confirmationRequestedAt: Date.parse(row.confirmation_requested_at) } : {}),
     ...(row.confirmed_at ? { confirmedAt: Date.parse(row.confirmed_at) } : {}),

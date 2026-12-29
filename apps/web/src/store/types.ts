@@ -67,6 +67,8 @@ export interface ResetaOrder {
   medSummary: string;
   shortMed: string;
   patientName: string;
+  /** Rider name for the assigned order; absent until a rider accepts. */
+  driverName?: string;
   caregiverName: string;
   dropoffAddress: string;
   contactPhone: string;
@@ -79,6 +81,8 @@ export interface ResetaOrder {
   /** Storage path/URL of the uploaded reseta photo, when one was sent. */
   rxImageUrl?: string;
   createdAt: number;
+  /** Set when staff archived this delivered order from the work list. */
+  archivedAt?: number;
   deliveryStep: 1 | 2 | 3 | 4;
   confirmationRequestedAt?: number;
   confirmedAt?: number;
@@ -208,6 +212,8 @@ export interface MedisinaContextValue extends MedisinaState {
   respondToPing: (pingId: string, action: 'confirmed' | 'passed') => Promise<void>;
   verifyResetaOrder: (orderId: string) => Promise<void>;
   rejectResetaOrder: (orderId: string, reason: string) => Promise<void>;
+  /** Hides a delivered order from the pharmacist work list (soft archive). */
+  archiveOrder: (orderId: string) => Promise<void>;
   /** Advances the active run to step 4 (delivered). */
   advanceDeliveryStep: () => Promise<boolean>;
   /** Step 4: verifies the delivery PIN. false = wrong PIN or API failure. */

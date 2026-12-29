@@ -150,6 +150,49 @@ test('mapOrder maps statuses to rx views and hides the pickup PIN from riders', 
   assert.equal(mapOrder({ ...row, status: 'cancelled' as const }, { includePin: true }).rxStatus, 'rejected');
 });
 
+test('mapOrder maps the rider name from the driver embed and omits it when unassigned', () => {
+  const base = {
+    id: 'ord-1',
+    order_number: '#MDS-4082',
+    user_id: 'u1',
+    pharmacy_id: 'ph-1',
+    driver_id: null,
+    quantity: 30,
+    senior_discount: true,
+    reject_reason: null,
+    rx_image_url: null,
+    patient_name: 'Lourdes Santos',
+    caregiver_name: 'Maria Santos',
+    contact_phone: '09170000000',
+    dropoff_address: 'Purok 4, Valencia City',
+    payment_note: 'COD',
+    status: 'verified' as const,
+    delivery_step: 1,
+    confirmation_requested_at: null,
+    confirmed_at: null,
+    confirmation_method: null,
+    pickup_pin: '4819',
+    total_price: 132,
+    created_at: iso(60_000),
+    pharmacies: { name: 'Botica San Jose', address: 'Sayre Hwy' },
+    store_inventory: {
+      unit_price: 5.5,
+      medicines: { generic_name: 'Metformin', dosage_strength: '500mg' },
+    },
+  };
+
+  const unassigned = mapOrder(base, { includePin: true });
+  assert.equal(unassigned.driverName, undefined);
+  assert.equal(unassigned.driverAssigned, false);
+
+  const assigned = mapOrder(
+    { ...base, driver_id: 'rider-1', driver: { name: 'Jose Reyes' } },
+    { includePin: true }
+  );
+  assert.equal(assigned.driverName, 'Jose Reyes');
+  assert.equal(assigned.driverAssigned, true);
+});
+
 test('mapDriverQueue lists open tickets and multiple assigned runs with route details', () => {
   const open = {
     id: 'ord-open',
