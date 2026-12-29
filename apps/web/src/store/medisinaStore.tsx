@@ -246,6 +246,40 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
+  // Stable identity: the PWAs list this in effect deps, and it sets state itself.
+  const loadThread = useCallback(async (target: ThreadTarget) => {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    const key = mappers.threadKey(target);
+    setState((prev) => ({
+      ...prev,
+      loadingThreads: prev.loadingThreads.includes(key) ? prev.loadingThreads : [...prev.loadingThreads, key],
+    }));
+    try {
+      const { messages } = await api<{ messages: MessageRow[] }>(
+        `/messages?${mappers.threadQuery(target)}`
+      );
+      setState((prev) => ({
+        ...prev,
+        error: null,
+        threads: {
+          ...prev.threads,
+          [key]: mappers.mergeMessages(
+            prev.threads[key] ?? [],
+            messages.map((message) => mappers.mapMessage(message, viewer.id))
+          ),
+        },
+      }));
+    } catch (err) {
+      setState((prev) => ({ ...prev, error: messageOf(err) }));
+    } finally {
+      setState((prev) => ({
+        ...prev,
+        loadingThreads: prev.loadingThreads.filter((loadingKey) => loadingKey !== key),
+      }));
+    }
+  }, []);
+
   const value: MedisinaContextValue = {
     ...state,
     refresh,
@@ -569,38 +603,7 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
     },
 
-    loadThread: async (target) => {
-      const viewer = viewerRef.current;
-      if (!viewer) return;
-      const key = mappers.threadKey(target);
-      setState((prev) => ({
-        ...prev,
-        loadingThreads: prev.loadingThreads.includes(key) ? prev.loadingThreads : [...prev.loadingThreads, key],
-      }));
-      try {
-        const { messages } = await api<{ messages: MessageRow[] }>(
-          `/messages?${mappers.threadQuery(target)}`
-        );
-        setState((prev) => ({
-          ...prev,
-          error: null,
-          threads: {
-            ...prev.threads,
-            [key]: mappers.mergeMessages(
-              prev.threads[key] ?? [],
-              messages.map((message) => mappers.mapMessage(message, viewer.id))
-            ),
-          },
-        }));
-      } catch (err) {
-        setState((prev) => ({ ...prev, error: messageOf(err) }));
-      } finally {
-        setState((prev) => ({
-          ...prev,
-          loadingThreads: prev.loadingThreads.filter((loadingKey) => loadingKey !== key),
-        }));
-      }
-    },
+    loadThread,
 
     receiveThreadMessage: (target, row) => {
       const viewer = viewerRef.current;
