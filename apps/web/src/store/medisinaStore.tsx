@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { useAuth, type Profile } from '../auth/AuthProvider';
+import { useLiveData } from '../hooks/useLiveData';
 import { ApiRequestError, api } from '../lib/api';
 import { isLive } from '../lib/supabase';
 import { INITIAL_STATE } from './initialState';
@@ -246,39 +247,29 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
-  // Stable identity: the PWAs list this in effect deps, and it sets state itself.
-  const loadThread = useCallback(async (target: ThreadTarget) => {
-    const viewer = viewerRef.current;
-    if (!viewer) return;
-    const key = mappers.threadKey(target);
-    setState((prev) => ({
-      ...prev,
-      loadingThreads: prev.loadingThreads.includes(key) ? prev.loadingThreads : [...prev.loadingThreads, key],
-    }));
+  /** Background reload: no spinner, and the current search is left alone. */
+  const pingsRequestRef = useRef(0);
+  const reloadPings = useCallback(async () => {
+    const viewerId = viewerRef.current?.id;
+    if (!viewerId) return;
+    const request = ++pingsRequestRef.current;
     try {
-      const { messages } = await api<{ messages: MessageRow[] }>(
-        `/messages?${mappers.threadQuery(target)}`
-      );
+      const res = await api<{ pings: PingRow[] }>('/pings');
+      // Drop a response overtaken by a newer one or by an account switch.
+      if (request !== pingsRequestRef.current || viewerRef.current?.id !== viewerId) return;
+      const pings = res.pings.map(mappers.mapPing);
+      const pending = new Set(pings.filter((p) => p.status === 'pending').map((p) => p.stockItemId));
       setState((prev) => ({
         ...prev,
-        error: null,
-        threads: {
-          ...prev.threads,
-          [key]: mappers.mergeMessages(
-            prev.threads[key] ?? [],
-            messages.map((message) => mappers.mapMessage(message, viewer.id))
-          ),
-        },
+        pings,
+        stockItems: prev.stockItems.map((item) => ({ ...item, pingSent: pending.has(item.id) })),
       }));
     } catch (err) {
-      setState((prev) => ({ ...prev, error: messageOf(err) }));
-    } finally {
-      setState((prev) => ({
-        ...prev,
-        loadingThreads: prev.loadingThreads.filter((loadingKey) => loadingKey !== key),
-      }));
+      console.warn('live data: could not reload pings', err);
     }
   }, []);
+
+  useLiveData(profile, reloadPings);
 
   const value: MedisinaContextValue = {
     ...state,
