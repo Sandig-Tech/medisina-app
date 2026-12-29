@@ -26,7 +26,9 @@ implementation: Hono API with authenticated database reads and writes for profil
 - `GET /messages` returns the newest 200 messages oldest first and reports `oldest_reached` so clients know when older history exists.
 - `POST /orders/:id/decline` records a driver's decision and removes that ticket from that driver's queue.
 - `POST /orders/:id/accept` claims an available order and inserts the initial driver chat message atomically; `POST /orders/:id/withdraw` releases an owned run before pickup and stores its reason.
+- `POST /orders/:id/archive` soft-hides a delivered order from the pharmacist work list (`archived_at`, migration `0009`); the row, receipts, and audit trail stay intact for RA 10173 compliance.
 - `POST /orders/:id/step` checks the customer PIN only when the driver submits delivery step 4; successful PIN completion records `confirmed_at` and `confirmation_method = 'pin'`. The web client completes deliveries only through this path.
+- `GET /orders` joins `users!user_id` (customer) and `users!driver_id` (rider) so the rider name is available in order rows.
 - `POST /orders/:id/request-confirmation` (legacy — no client calls this, kept for compatibility) lets the assigned driver request in-app delivery confirmation at step 3. Active requests expire after 15 minutes and the server writes one driver-to-customer chat nudge per request window.
 - `POST /orders/:id/confirm` (legacy — no client calls this, kept for compatibility) lets only the order owner confirm receipt while a request is current. The app and PIN paths use conditional updates so only one can complete the order.
 - The web client runs no confirmation-driven order polling; the driver-side 10-second `GET /orders` poll was removed with the app-confirmation UI ([ADR-0014](../../adr/0014-pin-only-delivery-confirmation.md)). Customer order refreshes remain for ordinary data freshness; open chats receive new messages through Realtime, triggered by the database.
