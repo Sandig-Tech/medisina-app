@@ -101,7 +101,7 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
             <button
               key={chip}
               type="button"
-              onClick={() => onSendMessage(customer.customerId, chip)}
+              onClick={() => setChatInput(chip)}
               className="min-h-[36px] px-gutter-sm py-gutter-xs rounded-DEFAULT bg-surface-container border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container-high transition-colors"
             >
               {chip}
