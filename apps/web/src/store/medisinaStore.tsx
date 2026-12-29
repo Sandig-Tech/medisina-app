@@ -495,6 +495,22 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
     },
 
+    archiveOrder: async (orderId) => {
+      await run(async () => {
+        const { order } = await api<{ order: { archived_at?: string | null } }>(
+          `/orders/${orderId}/archive`,
+          { method: 'POST' }
+        );
+        const archivedAt = order.archived_at ? Date.parse(order.archived_at) : Date.now();
+        setState((prev) => ({
+          ...prev,
+          resetaOrders: prev.resetaOrders.map((item) =>
+            item.id === orderId ? { ...item, archivedAt } : item
+          ),
+        }));
+      });
+    },
+
     advanceDeliveryStep: async () => {
       const order = stateRef.current.resetaOrders.find((o) => o.id === stateRef.current.activeOrderId);
       if (!order || order.deliveryStep >= 4) return false;

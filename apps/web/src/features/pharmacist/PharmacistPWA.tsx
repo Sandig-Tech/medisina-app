@@ -40,6 +40,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
     loadingThreads,
     loadThread,
     sendThreadMessage,
+    archiveOrder,
   } = useMedisina();
   const auth = useAuth();
   const pharmacyId =
@@ -201,6 +202,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
               onRespondToPing={respondToPing}
               onOpenChat={setActiveChatCustomer}
               onViewPrescription={handleViewRxInPrescriptions}
+              onArchiveOrder={archiveOrder}
               onNotify={showToast}
             />
               ) : (
@@ -212,6 +214,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
               onRejectOrder={rejectResetaOrder}
               onZoomOrder={setZoomedOrder}
               onOpenChat={setActiveChatCustomer}
+              onArchiveOrder={archiveOrder}
               onNotify={showToast}
             />
               )}

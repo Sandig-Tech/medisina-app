@@ -16,6 +16,7 @@ interface OrdersPanelProps {
   onRespondToPing: (pingId: string, action: 'confirmed' | 'passed') => void;
   onOpenChat: (chat: ActiveCustomerChat) => void;
   onViewPrescription: (orderId: string) => void;
+  onArchiveOrder: (orderId: string) => Promise<void>;
   onNotify: (message: string) => void;
 }
 
@@ -41,6 +42,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   onRespondToPing,
   onOpenChat,
   onViewPrescription,
+  onArchiveOrder,
   onNotify,
 }) => {
   const [subTab, setSubTab] = useState<OrdersSubTab>('preorders');
@@ -66,6 +68,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
   const filteredPreOrders = useMemo(() => {
     const q = preOrderQuery.trim().toLowerCase();
     return preOrders
+      .filter((order) => order.archivedAt == null)
       .filter((order) => {
         if (preOrderStatus === 'pending' && order.rxStatus !== 'needs_verification') return false;
         if (preOrderStatus === 'verified' && order.rxStatus !== 'verified') return false;
@@ -164,6 +167,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
             filteredPreOrders.map((order) => {
               const isVerified = order.rxStatus === 'verified';
               const isUnverified = order.rxStatus === 'rejected';
+              const isCompleted = order.deliveryStep === 4;
               return (
                 <article
                   key={order.id}
@@ -189,14 +193,16 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                     </div>
                     <span
                       className={`font-label text-label-sm px-gutter-sm py-gutter-xs rounded-DEFAULT whitespace-nowrap shrink-0 ${
-                        isVerified
-                          ? 'bg-primary text-on-primary'
-                          : isUnverified
-                          ? 'bg-error-container text-on-error-container'
-                          : 'bg-warning-container text-on-warning-container'
+                        isCompleted
+                          ? 'bg-success-container text-on-success-container'
+                          : isVerified
+                            ? 'bg-primary text-on-primary'
+                            : isUnverified
+                              ? 'bg-error-container text-on-error-container'
+                              : 'bg-warning-container text-on-warning-container'
                       }`}
                     >
-                      {isVerified ? 'Verified' : isUnverified ? 'Unverified' : 'Pending'}
+                      {isCompleted ? 'Completed' : isVerified ? 'Verified' : isUnverified ? 'Unverified' : 'Pending'}
                     </span>
                   </header>
 
@@ -222,16 +228,33 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                       </span>
                       <span>Chat</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onViewPrescription(order.id)}
-                      className="min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90"
-                    >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        prescriptions
-                      </span>
-                      <span>View Rx</span>
-                    </button>
+                    {isCompleted ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Archive order ${order.orderNumber}? This hides it from your work list but keeps the receipt and audit trail.`)) {
+                            void onArchiveOrder(order.id);
+                          }
+                        }}
+                        className="min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-error text-on-error font-label text-label-sm hover:bg-error/90"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          archive
+                        </span>
+                        <span>Archive</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onViewPrescription(order.id)}
+                        className="min-h-[44px] inline-flex items-center justify-center gap-gutter-xs px-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-primary/90"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          prescriptions
+                        </span>
+                        <span>View Rx</span>
+                      </button>
+                    )}
                   </footer>
                 </article>
               );
