@@ -16,6 +16,8 @@ import { useThreadRealtime } from '../../hooks/useThreadRealtime';
 import { SalesPanel } from './SalesPanel';
 import { PharmacistProfilePanel } from './PharmacistProfilePanel';
 import { BottomNavigation } from '../shared/BottomNavigation';
+import { AnimatePresence, motion } from 'motion/react';
+import { enterMotion, toastMotion } from '../../lib/motion';
 
 type OrdersView = 'orders' | 'prescriptions';
 
@@ -170,7 +172,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
             </button>
           </div>
         )}
-        <div>
+        <motion.div {...enterMotion} key={activeTab === 'orders' ? `orders-${ordersView}` : activeTab}>
           {activeTab === 'inventory' && (
             <InventoryPanel
               items={ownBoticaStock}
@@ -233,7 +235,7 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
               onLogout={onLogout}
             />
           )}
-        </div>
+        </motion.div>
       </div>
 
       <BottomNavigation
@@ -248,15 +250,15 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
         onSelect={setActiveTab}
       />
 
-      {isAddStockOpen && (
+      <AnimatePresence>{isAddStockOpen && (
         <AddStockModal
           onClose={() => setIsAddStockOpen(false)}
           onPublish={publishStock}
           onNotify={showToast}
         />
-      )}
+      )}</AnimatePresence>
 
-      {activeChatCustomer && (
+      <AnimatePresence>{activeChatCustomer && (
         <CustomerChatModal
           customer={activeChatCustomer}
           messages={activeChatMessages}
@@ -266,20 +268,20 @@ export const PharmacistPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) 
           }}
           onClose={() => setActiveChatCustomer(null)}
         />
-      )}
+      )}</AnimatePresence>
 
-      {zoomedOrder && (
+      <AnimatePresence>{zoomedOrder && (
         <PrescriptionPreviewModal order={zoomedOrder} onClose={() => setZoomedOrder(null)} />
-      )}
+      )}</AnimatePresence>
 
-      {toastMsg && (
-        <div
+      <AnimatePresence>{toastMsg && (
+        <motion.div {...toastMotion}
           role="status"
           className="absolute bottom-4 left-4 right-4 z-50 bg-inverse-surface text-inverse-on-surface px-gutter-lg py-gutter-md rounded-md font-label text-label-sm text-center shadow-lg"
         >
           {toastMsg}
-        </div>
-      )}
+        </motion.div>
+      )}</AnimatePresence>
     </section>
   );
 };

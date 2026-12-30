@@ -1,6 +1,8 @@
 ﻿import React from 'react';
 import { ResetaOrder } from '../../../store/medisinaStore';
 import { SignedImage } from '../../shared/SignedImage';
+import { motion } from 'motion/react';
+import { overlayMotion, sheetMotion } from '../../../lib/motion';
 
 interface PrescriptionPreviewModalProps {
   order: ResetaOrder;
@@ -12,14 +14,14 @@ export const PrescriptionPreviewModal: React.FC<PrescriptionPreviewModalProps> =
   order,
   onClose,
 }) => (
-  <div
+  <motion.div {...overlayMotion}
     role="dialog"
     aria-modal="true"
     aria-label={`Reseta ${order.orderNumber} full slip`}
     onClick={onClose}
     className="fixed inset-0 z-40 bg-on-surface/60 flex items-center justify-center p-page-margin"
   >
-    <div
+    <motion.div {...sheetMotion}
       onClick={(e) => e.stopPropagation()}
       className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl"
     >
@@ -98,6 +100,6 @@ export const PrescriptionPreviewModal: React.FC<PrescriptionPreviewModalProps> =
       >
         Close
       </button>
-    </div>
-  </div>
+    </motion.div>
+  </motion.div>
 );

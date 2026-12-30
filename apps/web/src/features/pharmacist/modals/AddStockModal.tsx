@@ -7,6 +7,8 @@ import {
   PACKAGING_UNITS,
 } from '../formConstants';
 import { getDefaultExpiryDate } from '../utils';
+import { motion } from 'motion/react';
+import { overlayMotion, sheetMotion } from '../../../lib/motion';
 
 interface AddStockModalProps {
   onClose: () => void;
@@ -161,14 +163,14 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
   };
 
   return (
-    <div
+    <motion.div {...overlayMotion}
       role="dialog"
       aria-modal="true"
       aria-label="Add Stock Picture-to-Stock"
       onClick={onClose}
       className="fixed inset-0 z-40 bg-on-surface/60 flex items-center justify-center p-page-margin"
     >
-      <div
+      <motion.div {...sheetMotion}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl"
       >
@@ -459,7 +461,7 @@ export const AddStockModal: React.FC<AddStockModalProps> = ({
             {uploading ? 'Uploading photo…' : publishing ? 'Publishing…' : 'Publish to Live Stock'}
           </button>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

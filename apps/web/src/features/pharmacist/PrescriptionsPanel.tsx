@@ -3,6 +3,8 @@ import { ResetaOrder } from '../../store/medisinaStore';
 import { PRESCRIPTION_REJECTION_REASONS } from './formConstants';
 import { SearchFilterBar } from './SearchFilterBar';
 import { ActiveCustomerChat, PreOrderStatusFilter, SortOrder } from './types';
+import { motion } from 'motion/react';
+import { enterMotion } from '../../lib/motion';
 
 interface PrescriptionsPanelProps {
   orders: ResetaOrder[];
@@ -92,7 +94,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
           const isRejectExpanded = expandedRejectOrderId === order.id;
 
           return (
-            <article
+            <motion.article {...enterMotion}
               key={order.id}
               className="bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden"
             >
@@ -271,7 +273,7 @@ export const PrescriptionsPanel: React.FC<PrescriptionsPanelProps> = ({
                   )}
                 </div>
               )}
-            </article>
+            </motion.article>
           );
         })
       )}

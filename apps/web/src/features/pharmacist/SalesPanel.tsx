@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import type { ResetaOrder } from '../../store/medisinaStore';
+import { AnimatePresence, motion } from 'motion/react';
+import { enterMotion, overlayMotion, sheetMotion } from '../../lib/motion';
 
 export const SalesPanel: React.FC<{ orders: ResetaOrder[] }> = ({ orders }) => {
   const [receiptOrder, setReceiptOrder] = useState<ResetaOrder | null>(null);
@@ -18,7 +20,7 @@ export const SalesPanel: React.FC<{ orders: ResetaOrder[] }> = ({ orders }) => {
           <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">Completed sales and receipts will appear here.</p>
         </div>
       ) : completedOrders.map((order) => (
-        <article key={order.id} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md">
+        <motion.article {...enterMotion} key={order.id} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md">
           <div className="flex items-start justify-between gap-gutter-md">
             <div className="min-w-0">
               <h3 className="font-headline text-title-md text-on-surface">{order.orderNumber}</h3>
@@ -28,12 +30,12 @@ export const SalesPanel: React.FC<{ orders: ResetaOrder[] }> = ({ orders }) => {
             <span className="shrink-0 money-amount text-mono-md text-primary">₱{order.totalPrice.toFixed(2)}</span>
           </div>
           <button type="button" onClick={() => setReceiptOrder(order)} className="mt-gutter-md min-h-[44px] w-full rounded-md border border-outline-variant font-label text-label-sm text-primary">Open digital receipt</button>
-        </article>
+        </motion.article>
       ))}
 
-      {receiptOrder && (
-        <div role="dialog" aria-modal="true" aria-labelledby="pharmacy-receipt-title" className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/50 p-gutter-sm sm:items-center sm:p-gutter-lg">
-          <section className="w-full max-w-sm rounded-lg bg-surface-container-lowest p-gutter-lg shadow-xl">
+      <AnimatePresence>{receiptOrder && (
+        <motion.div {...overlayMotion} role="dialog" aria-modal="true" aria-labelledby="pharmacy-receipt-title" className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/50 p-gutter-sm sm:items-center sm:p-gutter-lg">
+          <motion.section {...sheetMotion} className="w-full max-w-sm rounded-lg bg-surface-container-lowest p-gutter-lg shadow-xl">
             <div className="flex items-start justify-between gap-gutter-sm">
               <div>
                 <p className="font-label text-label-sm uppercase tracking-wide text-primary">Receipt</p>
@@ -49,9 +51,9 @@ export const SalesPanel: React.FC<{ orders: ResetaOrder[] }> = ({ orders }) => {
             </dl>
             <p className="mt-gutter-md font-body text-label-sm text-on-surface-variant">Record preview only. This is not an official tax receipt.</p>
             <button type="button" onClick={() => setReceiptOrder(null)} className="mt-gutter-lg min-h-[48px] w-full rounded-md bg-primary font-label text-label-lg text-on-primary">Done</button>
-          </section>
-        </div>
-      )}
+          </motion.section>
+        </motion.div>
+      )}</AnimatePresence>
     </div>
   );
 };
