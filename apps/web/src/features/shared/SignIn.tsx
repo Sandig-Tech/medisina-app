@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
+import { enterMotion } from '../../lib/motion';
 
 type AccountType = 'customer' | 'pharmacist' | 'driver';
 
@@ -48,7 +50,7 @@ export const SignIn: React.FC<LoginProps> = (props) => {
         </div>
       </div>
 
-      <section className="relative -mt-8 flex-1 rounded-t-[32px] bg-surface-container-lowest px-gutter-lg pb-section pt-section shadow-[0_-8px_32px_rgba(20,35,90,0.08)] sm:mx-auto sm:mt-[-32px] sm:w-full sm:max-w-md sm:rounded-t-[32px] sm:px-section">
+      <motion.section {...enterMotion} className="relative -mt-8 flex-1 rounded-t-[32px] bg-surface-container-lowest px-gutter-lg pb-section pt-section shadow-[0_-8px_32px_rgba(20,35,90,0.08)] sm:mx-auto sm:mt-[-32px] sm:w-full sm:max-w-md sm:rounded-t-[32px] sm:px-section">
         <div className="mx-auto max-w-sm">
           <div className="text-center">
             <h1 className="font-display text-display-md text-on-surface">{registering ? 'Create account' : 'Sign in'}</h1>
@@ -198,7 +200,7 @@ export const SignIn: React.FC<LoginProps> = (props) => {
             </button>
           </p>
         </div>
-      </section>
+      </motion.section>
     </main>
   );
 };
