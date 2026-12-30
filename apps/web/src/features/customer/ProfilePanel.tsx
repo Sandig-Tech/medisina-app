@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { CustomerProfile, ResetaOrder } from '../../store/medisinaStore';
 import type { PillReminder } from '../../store/types';
 import { displayOrderNumber } from '../../store/mappers';
+import { AnimatePresence, motion } from 'motion/react';
+import { enterMotion, overlayMotion, sheetMotion } from '../../lib/motion';
 
 type ProfileSection = 'details' | 'orders' | 'reminders';
 type OrderFilter = 'recent' | 'completed' | 'not-completed';
@@ -168,7 +170,7 @@ export const ProfilePanel: React.FC<{
               <p className="mt-gutter-sm font-body text-body-md text-on-surface-variant">No {filter === 'recent' ? 'active' : filter.replace('-', ' ')} orders yet.</p>
             </div>
           ) : visibleOrders.map((order) => (
-            <article key={order.id} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md">
+            <motion.article {...enterMotion} key={order.id} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md">
               <div className="flex items-start justify-between gap-gutter-sm">
                 <div className="min-w-0">
                   <h3 title={order.orderNumber} className="font-headline text-title-md text-on-surface">
@@ -188,7 +190,7 @@ export const ProfilePanel: React.FC<{
               {order.deliveryStep === 4 && (
                 <button type="button" onClick={() => setReceiptOrder(order)} className="mt-gutter-md min-h-[44px] w-full rounded-md border border-outline-variant font-label text-label-sm text-primary">View receipt</button>
               )}
-            </article>
+            </motion.article>
           ))}
         </div>
       ) : (
@@ -254,7 +256,7 @@ export const ProfilePanel: React.FC<{
           {reminders.map((rem) => {
             const isTaken = rem.status === 'taken';
             return (
-              <article key={rem.id} className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-lg">
+              <motion.article {...enterMotion} key={rem.id} className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-lg">
                 <header className="flex items-start justify-between gap-gutter-sm">
                   <div>
                     <h3 className="font-headline text-title-md text-on-surface">{rem.medName}</h3>
@@ -289,15 +291,15 @@ export const ProfilePanel: React.FC<{
                     </button>
                   </footer>
                 )}
-              </article>
+              </motion.article>
             );
           })}
         </div>
       )}
 
-      {receiptOrder && (
-        <div role="dialog" aria-modal="true" aria-labelledby="receipt-title" className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/50 p-gutter-sm sm:items-center sm:p-gutter-lg">
-          <section className="w-full max-w-sm rounded-lg bg-surface-container-lowest p-gutter-lg shadow-xl">
+      <AnimatePresence>{receiptOrder && (
+        <motion.div {...overlayMotion} role="dialog" aria-modal="true" aria-labelledby="receipt-title" className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/50 p-gutter-sm sm:items-center sm:p-gutter-lg">
+          <motion.section {...sheetMotion} className="w-full max-w-sm rounded-lg bg-surface-container-lowest p-gutter-lg shadow-xl">
             <div className="flex items-start justify-between gap-gutter-sm">
               <div>
                 <p className="font-label text-label-sm uppercase tracking-wide text-primary">Receipt</p>
@@ -315,9 +317,9 @@ export const ProfilePanel: React.FC<{
             </dl>
             <p className="mt-gutter-md font-body text-label-sm text-on-surface-variant">Record preview only. This is not an official tax receipt.</p>
             <button type="button" onClick={() => setReceiptOrder(null)} className="mt-gutter-lg min-h-[48px] w-full rounded-md bg-primary font-label text-label-lg text-on-primary">Done</button>
-          </section>
-        </div>
-      )}
+          </motion.section>
+        </motion.div>
+      )}</AnimatePresence>
     </div>
   );
 };

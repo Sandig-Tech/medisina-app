@@ -7,6 +7,8 @@ import { OfflineIndicator } from './features/shared/OfflineIndicator';
 import { PharmacistPWA } from './features/pharmacist/PharmacistPWA';
 import { PWAInstallButton } from './features/shared/PWAInstallButton';
 import { MedisinaProvider } from './store/medisinaStore';
+import { motion } from 'motion/react';
+import { enterMotion } from './lib/motion';
 
 const ROLE_LABELS: Record<Role, string> = {
   customer: 'Customer',
@@ -17,10 +19,10 @@ const ROLE_LABELS: Record<Role, string> = {
 
 const CenteredMessage: React.FC<{ title: string; children?: React.ReactNode }> = ({ title, children }) => (
   <main className="grid min-h-screen place-items-center bg-surface px-gutter-lg text-center">
-    <div className="flex max-w-sm flex-col items-center gap-gutter-md">
+    <motion.div {...enterMotion} className="flex max-w-sm flex-col items-center gap-gutter-md">
       <p className="font-display text-headline-md text-on-surface">{title}</p>
       {children}
-    </div>
+    </motion.div>
   </main>
 );
 

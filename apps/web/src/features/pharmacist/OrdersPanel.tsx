@@ -8,6 +8,8 @@ import {
   SortOrder,
   StockRequestStatusFilter,
 } from './types';
+import { motion } from 'motion/react';
+import { enterMotion } from '../../lib/motion';
 
 interface OrdersPanelProps {
   preOrders: ResetaOrder[];
@@ -169,7 +171,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
               const isUnverified = order.rxStatus === 'rejected';
               const isCompleted = order.deliveryStep === 4;
               return (
-                <article
+                <motion.article {...enterMotion}
                   key={order.id}
                   className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm"
                 >
@@ -256,7 +258,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                       </button>
                     )}
                   </footer>
-                </article>
+                </motion.article>
               );
             })
           )}
@@ -292,7 +294,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
             filteredStockRequests.map((ping) => {
               const isResolved = ping.status !== 'pending';
               return (
-                <article
+                <motion.article {...enterMotion}
                   key={ping.id}
                   className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md"
                 >
@@ -380,7 +382,7 @@ export const OrdersPanel: React.FC<OrdersPanelProps> = ({
                       <span>Chat with {ping.customerName}</span>
                     </button>
                   </footer>
-                </article>
+                </motion.article>
               );
             })
           )}

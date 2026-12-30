@@ -2,6 +2,8 @@ import React, { type FormEvent } from 'react';
 import type { ChatMessage, ResetaOrder } from '../../store/medisinaStore';
 import { displayOrderNumber } from '../../store/mappers';
 import { useChatAutoScroll } from '../../hooks/useChatAutoScroll';
+import { motion } from 'motion/react';
+import { enterMotion } from '../../lib/motion';
 
 interface ChatTabProps {
   activeOrder?: ResetaOrder;
@@ -138,7 +140,7 @@ const ChatContent: React.FC<ChatTabProps> = ({
             </p>
           )}
           {driverMessages.map((message) => (
-            <div
+            <motion.div {...enterMotion}
               key={message.id}
               className={`max-w-[85%] rounded-md p-gutter-sm ${
                 message.isSelf
@@ -154,7 +156,7 @@ const ChatContent: React.FC<ChatTabProps> = ({
               >
                 {message.timestamp}
               </span>
-            </div>
+            </motion.div>
           ))}
         </div>
 

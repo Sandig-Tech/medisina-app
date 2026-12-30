@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { StockItem } from '../../store/medisinaStore';
 import { SignedImage } from '../shared/SignedImage';
+import { motion } from 'motion/react';
+import { enterMotion } from '../../lib/motion';
 
 interface InventoryPanelProps {
   items: StockItem[];
@@ -106,7 +108,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
       <div className="grid grid-cols-1 gap-gutter-sm">
         {sortedItems.map((item) => {
           return (
-            <article
+            <motion.article {...enterMotion}
               key={item.id}
               className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex items-center justify-between gap-gutter-sm"
             >
@@ -192,7 +194,7 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({
                   </span>
                 </button>
               </div>
-            </article>
+            </motion.article>
           );
         })}
       </div>

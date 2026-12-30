@@ -1,5 +1,7 @@
 import React from 'react';
 import type { DriverQueueTicket, ResetaOrder } from '../../store/medisinaStore';
+import { motion } from 'motion/react';
+import { enterMotion } from '../../lib/motion';
 
 export const DriverProfilePanel: React.FC<{
   name: string;
@@ -66,7 +68,7 @@ export const DriverProfilePanel: React.FC<{
         ) : (
           <ul className="mt-gutter-md flex flex-col gap-gutter-sm">
             {completed.map((order) => (
-              <li key={order.id} className="rounded-md border border-outline-variant p-gutter-md">
+              <motion.li {...enterMotion} key={order.id} className="rounded-md border border-outline-variant p-gutter-md">
                 <div className="flex items-start justify-between gap-gutter-sm">
                   <div className="min-w-0">
                     <h4 className="font-headline text-title-md text-on-surface">{order.orderNumber}</h4>
@@ -83,7 +85,7 @@ export const DriverProfilePanel: React.FC<{
                     ₱{order.totalPrice.toFixed(2)}
                   </span>
                 </div>
-              </li>
+              </motion.li>
             ))}
           </ul>
         )}

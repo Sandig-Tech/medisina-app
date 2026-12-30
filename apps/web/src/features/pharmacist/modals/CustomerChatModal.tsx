@@ -3,6 +3,8 @@ import { ChatMessage } from '../../../store/medisinaStore';
 import { useChatAutoScroll } from '../../../hooks/useChatAutoScroll';
 import { CHAT_QUICK_REPLIES } from '../formConstants';
 import { ActiveCustomerChat } from '../types';
+import { motion } from 'motion/react';
+import { enterMotion, overlayMotion, sheetMotion } from '../../../lib/motion';
 
 interface CustomerChatModalProps {
   customer: ActiveCustomerChat;
@@ -31,14 +33,14 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
   };
 
   return (
-    <div
+    <motion.div {...overlayMotion}
       role="dialog"
       aria-modal="true"
       aria-label={`Chat with ${customer.customerName}`}
       onClick={onClose}
       className="fixed inset-0 z-40 bg-on-surface/60 flex items-center justify-center p-page-margin"
     >
-      <div
+      <motion.div {...sheetMotion}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl"
       >
@@ -74,7 +76,7 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
             messages.map((msg) => {
               const isSelf = msg.isSelf;
               return (
-                <div
+                <motion.div {...enterMotion}
                   key={msg.id}
                   className={`rounded-md p-gutter-sm max-w-[85%] ${
                     isSelf
@@ -90,7 +92,7 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
                   >
                     {msg.timestamp}
                   </span>
-                </div>
+                </motion.div>
               );
             })
           )}
@@ -124,7 +126,7 @@ export const CustomerChatModal: React.FC<CustomerChatModalProps> = ({
             Send
           </button>
         </form>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

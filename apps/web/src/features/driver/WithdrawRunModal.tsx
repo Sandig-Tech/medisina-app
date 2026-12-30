@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
+import { overlayMotion, sheetMotion } from '../../lib/motion';
 
 const REASONS = [
   'Vehicle issue',
@@ -43,14 +45,14 @@ export const WithdrawRunModal: React.FC<WithdrawRunModalProps> = ({
   };
 
   return (
-    <div
+    <motion.div {...overlayMotion}
       role="dialog"
       aria-modal="true"
       aria-labelledby="withdraw-run-title"
       onClick={() => !submitting && onClose()}
       className="fixed inset-0 z-50 grid place-items-center bg-on-surface/60 p-page-margin"
     >
-      <form
+      <motion.form {...sheetMotion}
         onSubmit={submit}
         onClick={(event) => event.stopPropagation()}
         className="flex w-full max-w-md flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg shadow-xl"
@@ -93,7 +95,7 @@ export const WithdrawRunModal: React.FC<WithdrawRunModalProps> = ({
             {submitting ? 'Withdrawing…' : 'Confirm withdrawal'}
           </button>
         </div>
-      </form>
-    </div>
+      </motion.form>
+    </motion.div>
   );
 };

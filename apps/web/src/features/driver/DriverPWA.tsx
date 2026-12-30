@@ -14,6 +14,8 @@ import { DriverProfilePanel } from './DriverProfilePanel';
 import { WithdrawRunModal } from './WithdrawRunModal';
 import { BottomNavigation } from '../shared/BottomNavigation';
 import { buildPinRequestMessage, PIN_REQUEST_COOLDOWN_SECONDS } from './constants';
+import { AnimatePresence, motion } from 'motion/react';
+import { enterMotion, toastMotion } from '../../lib/motion';
 
 const MAX_DELIVERY_PIN_ATTEMPTS = 5;
 const DELIVERY_PIN_LOCKOUT_MS = 30_000;
@@ -308,7 +310,7 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
               </button>
             </div>
           )}
-          <div>
+          <motion.div {...enterMotion} key={activeTab}>
             {activeTab === 'run' && (activeOrder ? (
               <ActiveRunTab
                 activeOrder={activeOrder}
@@ -383,7 +385,7 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
               />
             )}
             {activeTab === 'profile' && <DriverProfilePanel name={driverName} orders={resetaOrders} activeRuns={activeRuns} onLogout={onLogout} />}
-          </div>
+          </motion.div>
         </div>
 
         <BottomNavigation
@@ -398,22 +400,22 @@ export const DriverPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) => {
           onSelect={setActiveTab}
         />
 
-        {toastMsg && (
-          <div
+        <AnimatePresence>{toastMsg && (
+          <motion.div {...toastMotion}
             role="status"
             className="absolute bottom-4 left-4 right-4 z-30 bg-inverse-surface text-inverse-on-surface px-gutter-lg py-gutter-md rounded-md font-label text-label-sm text-center shadow-lg"
           >
             {toastMsg}
-          </div>
-        )}
-        {withdrawalOrder && (
+          </motion.div>
+        )}</AnimatePresence>
+        <AnimatePresence>{withdrawalOrder && (
           <WithdrawRunModal
             orderNumber={withdrawalOrder.orderNumber}
             error={error}
             onClose={() => setWithdrawalOrderId(null)}
             onConfirm={(reason) => handleWithdrawRun(withdrawalOrder.id, reason)}
           />
-        )}
+        )}</AnimatePresence>
       </section>
     );
   };

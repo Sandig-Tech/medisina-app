@@ -16,6 +16,8 @@ import { uploadImage } from '../../lib/api';
 import { SignedImage } from '../shared/SignedImage';
 import { resolveDriverChatOrder } from './customerChat';
 import { checkoutBlockReason, CHECKOUT_BLOCK_MESSAGE } from './customerCheckout';
+import { AnimatePresence, motion } from 'motion/react';
+import { enterMotion, overlayMotion, sheetMotion, toastMotion } from '../../lib/motion';
 
 type CustomerTab = 'home' | 'medicines' | 'orders' | 'chats' | 'profile';
 type ChatChannel = 'pharma' | 'driver';
@@ -427,7 +429,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
           </button>
         </aside>}
 
-        <div>
+        <motion.div {...enterMotion} key={activeTab === 'orders' ? 'profile' : activeTab}>
           {activeTab === 'home' && (
             <HomePanel
               name={customerProfile.name}
@@ -551,7 +553,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     .map((item) => {
                     const isConfirmed = item.status === 'confirmed';
                     return (
-                      <article
+                      <motion.article {...enterMotion}
                         key={item.id}
                         className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md"
                       >
@@ -633,7 +635,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                             </button>
                           )}
                         </footer>
-                      </article>
+                      </motion.article>
                     );
                     })
                 )}
@@ -756,7 +758,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     {pharmaMessages.map((msg) => {
                       const isSelf = msg.isSelf;
                       return (
-                        <div
+                        <motion.div {...enterMotion}
                           key={msg.id}
                           className={`rounded-md p-gutter-sm max-w-[85%] ${
                             isSelf
@@ -772,7 +774,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                           >
                             {msg.timestamp}
                           </span>
-                        </div>
+                        </motion.div>
                       );
                     })}
                   </div>
@@ -866,7 +868,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                     {driverMessages.map((msg) => {
                       const isSelf = msg.isSelf;
                       return (
-                        <div
+                        <motion.div {...enterMotion}
                           key={msg.id}
                           className={`rounded-md p-gutter-sm max-w-[85%] ${
                             isSelf
@@ -882,7 +884,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
                           >
                             {msg.timestamp}
                           </span>
-                        </div>
+                        </motion.div>
                       );
                     })}
                   </div>
@@ -927,7 +929,7 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
               onToast={showToast}
             />
           )}
-        </div>
+        </motion.div>
       </div>
 
       <BottomNavigation
@@ -947,14 +949,14 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
       />
 
       {/* Inline Pre-Order & Reseta Sheet Modal */}
-      {modalItem && (
-        <div
+      <AnimatePresence>{modalItem && (
+        <motion.div {...overlayMotion}
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-med-title"
           className="fixed inset-0 z-40 bg-on-surface/50 flex items-end sm:items-center justify-center p-gutter-md"
         >
-          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl">
+          <motion.div {...sheetMotion} className="max-h-[92vh] w-full max-w-md overflow-y-auto bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-xl">
             <div className="flex items-start justify-between gap-gutter-sm">
               <div>
                 <h3 id="modal-med-title" className="font-headline text-headline-md text-on-surface">
@@ -1137,19 +1139,19 @@ export const CustomerPWA: React.FC<{ onLogout: () => void }> = ({ onLogout }) =>
             >
               {orderSubmitting ? 'Submitting order…' : 'Confirm Pre-Order'}
             </button>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        </motion.div>
+      )}</AnimatePresence>
 
       {/* Local Toast Feedback */}
-      {toastMsg && (
-        <div
+      <AnimatePresence>{toastMsg && (
+        <motion.div {...toastMotion}
           role="status"
           className="absolute bottom-4 left-4 right-4 z-30 bg-inverse-surface text-inverse-on-surface px-gutter-lg py-gutter-md rounded-md font-label text-label-sm text-center shadow-lg"
         >
           {toastMsg}
-        </div>
-      )}
+        </motion.div>
+      )}</AnimatePresence>
     </section>
   );
 };
