@@ -1,6 +1,6 @@
 // Shared Motion presets. Timings mirror the motion tokens in index.css.
-const surfaceEnter = { duration: 0.2, ease: [0.2, 0, 0, 1] as const };
-const surfaceExit = { duration: 0.15, ease: [0.3, 0, 1, 1] as const };
+const surfaceEnter = { duration: 0.5, ease: [0.2, 0, 0, 1] as const };
+const surfaceExit = { duration: 0.5, ease: [0.3, 0, 1, 1] as const };
 
 const preset = (hidden: { opacity?: number; y?: number }) => ({
   initial: hidden,
