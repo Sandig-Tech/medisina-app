@@ -3,15 +3,15 @@ type: object
 cluster: data
 universe: live
 review: inspected
-reviewed-on: 2026-12-23
+reviewed-on: 2026-12-30
 revision: 0011-backend-store
 entity: supabase/migrations
-implementation: Ten migrations define app tables, role setup, API fields, driver declines and run withdrawals, ping chat threads, private uploads, atomic stock operations, two-method delivery confirmation, chat broadcasts, and atomic decline notices. A new database contains no sample accounts or business rows. The live project has not been provisioned or verified in this workspace.
+implementation: Thirteen migrations define app tables, role setup, API fields, driver declines and run withdrawals, ping chat threads, private uploads, atomic stock operations, two-method delivery confirmation, chat broadcasts, atomic decline notices, order archiving, and ping and order change signals. A new database contains no sample accounts or business rows. The live project has not been provisioned or verified in this workspace.
 ---
 
 # Supabase data
 
-`supabase/migrations/` defines PostgreSQL and PostGIS tables, constraints, indexes, auth triggers, RLS policies, and private Storage. The API uses the service-role key for all business data. The web app does not access tables or Storage directly; it receives chat broadcasts over Realtime.
+`supabase/migrations/` defines PostgreSQL and PostGIS tables, constraints, indexes, auth triggers, RLS policies, and private Storage. The API uses the service-role key for all business data. The web app does not access tables or Storage directly; it receives chat broadcasts and change signals over Realtime.
 
 ## Shape
 
@@ -25,6 +25,8 @@ implementation: Ten migrations define app tables, role setup, API fields, driver
 - `0008_delivery_confirmation.sql` adds request/confirmation timestamps and the `pin`/`app` method; the `app` path backs the legacy confirmation routes that no client calls (kept for compatibility, [ADR-0014](../../adr/0014-pin-only-delivery-confirmation.md)). It also defines `staff_release_stuck_driver_order`, a service-role-only manual operation that returns a step-3 run to the queue after physical recovery and inspection, and records the admin and reason in `audit_logs`.
 - `0009_chat_realtime.sql` broadcasts each new chat message on a private per-thread topic and limits who may listen ([ADR-0015](../../adr/0015-realtime-chat-delivery.md)).
 - `0010_driver_decline_notice.sql` atomically excludes the declining driver and inserts one notice in the shared order chat; retries do not duplicate the notice.
+- `0011_live_pings.sql` signals ping changes and limits who may listen; `0013_live_orders.sql` does the same for orders and adds the rider queue topic ([ADR-0017](../../adr/0017-live-updates-by-change-signal.md)).
+- `0012_order_archive.sql` adds `archived_at` to orders.
 - Development walkthroughs use real accounts registered through Supabase Auth and real, staff-approved pharmacy records.
 - Synthetic data is limited to unit-test fixtures and is not loaded by the app or database migrations.
 - RLS is defense in depth. The service-role key bypasses RLS, so API handlers enforce ownership.

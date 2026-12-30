@@ -21,6 +21,7 @@ The customer, pharmacist, and driver interfaces are separate feature slices insi
 - `src/store/medisinaStore.tsx` loads stock, pings, orders, and reminders through the API. Actions call API routes and update in-memory state. `refresh()` reloads lists without reloading `/me`.
 - `src/store/mappers.ts` converts database rows to display types and maps order or ping IDs to chat thread keys and query parameters.
 - `src/hooks/useThreadRealtime.ts` subscribes to the open chat thread, merges new messages by ID, and refetches after each subscribe ([ADR-0015](../../adr/0015-realtime-chat-delivery.md)). `MedisinaState.loadingThreads` records in-flight thread fetches, so chat surfaces in all three roles show "Loading messages" instead of "No messages yet" while the first page is in flight.
+- `src/hooks/useLiveData.ts` listens for change signals and reloads pings or orders in the background, without a spinner or a new stock search ([ADR-0017](../../adr/0017-live-updates-by-change-signal.md)).
 - Screen structure is consistent across roles: each role shell titles the page with an `h1`, each top-level panel opens with an `h2`, and nav-driven `tabpanel`s are labelled by their bottom-navigation button. Bottom navigation marks the active tab with a bar and bold label as well as color and `aria-current`; controls keep a 44px minimum touch target and focus-visible outlines cover links and ARIA roles.
 - `src/features/shared/SignedImage.tsx` resolves private image paths through the API.
 - Synthetic records are defined only inside unit-test files. Production UI state and a new database start empty.
@@ -35,7 +36,7 @@ The customer, pharmacist, and driver interfaces are separate feature slices insi
 - Delivered orders show a **Completed** badge in the pharmacist Orders and Prescription review panels. Archived (soft-hidden) orders are removed from the pharmacist work lists; the `POST /orders/:id/archive` API and `archiveOrder` store action back this, keeping receipts and audit logs intact for RA 10173.
 - Pharmacist quick-reply chips fill the message input box first; the message is sent only on the Send button or Enter. The verification button in Prescription review reads "Confirm and Log".
 - The API is unavailable or not configured: lists stay empty and each role workspace shows an error with Retry. Offline mutations fail visibly and are not queued.
-- The app has no `localStorage` business-data persistence or `BroadcastChannel` sync. Open chats update live; other changes appear on the next refresh.
+- The app has no `localStorage` business-data persistence or `BroadcastChannel` sync. Open chats, pings, and orders update live; stock, medicines, and reminders appear on the next refresh.
 - Customer, pharmacist, and driver role screens live in `src/features/{customer,pharmacist,driver}/`. Shared UI lives in `src/features/shared/`.
 
 ## Connected to
@@ -51,7 +52,7 @@ The customer, pharmacist, and driver interfaces are separate feature slices insi
 |---|---|
 | Customer, pharmacist, and driver PWAs | Read and write through authenticated API routes |
 | Missing Supabase configuration | Shows setup instructions and no role workspace |
-| Separate tabs and devices | Share persisted state through the API and see updates after refresh |
+| Separate tabs and devices | Share persisted state through the API; chat, pings, and orders update live |
 | Service worker | Caches the PWA shell; it does not queue writes or schedule reminders |
 
 ## If you change this

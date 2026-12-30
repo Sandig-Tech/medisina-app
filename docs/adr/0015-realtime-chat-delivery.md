@@ -20,4 +20,4 @@ Participants did not see new messages until a thread was reloaded, and the custo
 - The browser now receives chat data directly from Supabase. It still writes and reads history through the API ([ADR-0010](0010-api-single-store.md)).
 - Access rules exist twice: `can_use_chat_topic` in SQL and `apps/api/src/lib/access.ts`. Change them together.
 - Migration `0009` must be applied before the web app is deployed, because the customer chat no longer polls.
-- Retry-safe sends (`client_message_id`), unread indicators, and live stock, order, and ping updates are not covered.
+- Retry-safe sends (`client_message_id`), unread indicators, and live stock updates are not covered. Ping and order updates came later ([ADR-0017](0017-live-updates-by-change-signal.md)).

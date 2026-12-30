@@ -6,7 +6,7 @@ Keep the database and API authoritative while making chat and role workspaces up
 
 ## Status
 
-Live chat delivery shipped ([ADR-0015](adr/0015-realtime-chat-delivery.md)). The findings below describe the app before that change. Retry-safe sends, order and stock events, and live verification are still open.
+Live chat delivery shipped ([ADR-0015](adr/0015-realtime-chat-delivery.md)), then change signals for pings and orders ([ADR-0017](adr/0017-live-updates-by-change-signal.md)). The findings below describe the app before both. Retry-safe sends, stock events, and live verification are still open.
 
 ## Current findings
 
@@ -71,7 +71,7 @@ Do not add end-to-end encryption as a transport patch. The service must let the 
 
 ### Phase 3: Add private realtime events
 
-- [ ] Use private Supabase Realtime Broadcast channels. Start with active chat threads and order queue changes.
+- [x] Use private Supabase Realtime Broadcast channels. Start with active chat threads and order queue changes.
 - [x] Emit chat events from the committed database write path. Do not publish before persistence succeeds.
 - [x] Add Realtime Authorization policies that match the API's order-thread and ping-thread ownership rules. The current `chat_messages` RLS policy only allows a sender to select their own rows, so it does not authorize the other participant to receive Postgres Changes directly.
 - [ ] Include only fields each authorized participant may see. Never broadcast an entire order row because it contains fields such as `pickup_pin` and patient details.

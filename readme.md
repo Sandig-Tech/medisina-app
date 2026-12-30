@@ -45,13 +45,13 @@ Web-based healthcare access platform (PWA) for the Sayre Highway corridor in Buk
 | [`packages/shared/`](./packages/shared/) | Zod schemas — the client ⇄ API contract |
 | [`supabase/migrations/`](./supabase/migrations/) | SQL schema + RLS |
 
-The app requires an authenticated Supabase account to open a role workspace. Without Supabase configuration, it shows setup instructions. To run it with real data, create a Supabase project, apply `supabase/migrations/` in order (`0001`–`0012`), and configure the API (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`, optional `LOG_LEVEL`) and web (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) environment files. The app creates no sample records. See [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md) for setup, an authenticated walkthrough, deployment notes, and troubleshooting.
+The app requires an authenticated Supabase account to open a role workspace. Without Supabase configuration, it shows setup instructions. To run it with real data, create a Supabase project, apply `supabase/migrations/` in order (`0001`–`0013`), and configure the API (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`, optional `LOG_LEVEL`) and web (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) environment files. The app creates no sample records. See [`docs/workflows/run-the-app.md`](./docs/workflows/run-the-app.md) for setup, an authenticated walkthrough, deployment notes, and troubleshooting.
 
 ## Docs
 
 - [Architecture](./docs/architecture.md) — system design, diagrams, request lifecycle
 - [Glossary](./docs/glossary.md) — domain terms (*botica*, *reseta*, PNDF, …)
-- [ADRs](./docs/adr/) — why the system is shaped this way (auth, role requests, API ownership rules, logging, authenticated workspaces, API as the single store: 0005–0010), live chat delivery: 0015
+- [ADRs](./docs/adr/) — why the system is shaped this way (auth, role requests, API ownership rules, logging, authenticated workspaces, API as the single store: 0005–0010), live chat delivery: 0015, live ping and order updates: 0017
 - [Workflows](./docs/workflows/) — how to run the app and how to add a feature
 - [Agent context](./CONTEXT.md) — task-based reading routes for different AI tools
 - [1.2 Pharmacist Interface REST API Specification](./docs/pharmacist-api-spec.md) — language-agnostic REST contract & attributes

@@ -71,7 +71,7 @@ Create two Vercel projects from the repository. Set the root directory for each 
 
 Hono's Vercel guide supports zero-configuration setup when `src/index.ts` exports the Hono app as the default export. `apps/api/src/index.ts` already does this, so no API `vercel.json` is required. In the API project settings, enable **Include source files outside of the Root Directory** so the build can read the root npm workspace and `packages/shared` ([Vercel monorepo docs](https://vercel.com/docs/monorepos/monorepo-faq#are-shared-packages-supported)). Set `VITE_API_URL` to the API project's origin, without a trailing `/api`. Set `ALLOWED_ORIGINS` to the web project's full origin, such as `https://medisina-web.vercel.app`.
 
-Apply migrations `0001` through `0010` to the production Supabase project. Add the web origin to Supabase Authentication Redirect URLs. Redeploy after changing Vercel environment values. See the [Hono Vercel deployment guide](https://hono.dev/docs/getting-started/vercel).
+Apply migrations `0001` through `0013` to the production Supabase project. Add the web origin to Supabase Authentication Redirect URLs. Redeploy after changing Vercel environment values. See the [Hono Vercel deployment guide](https://hono.dev/docs/getting-started/vercel).
 
 Vercel and live Supabase behavior have not been verified in this workspace because no Supabase project is provisioned.
 
@@ -84,6 +84,7 @@ For an exceptional stuck delivery at step 3, follow the [delivery confirmation s
 - Search for a medicine. Confirm that the browser sends `GET /api/stock?q=...` and the API returns inventory from the database.
 - Sign in as a pharmacist and search inventory. Confirm the API limits the response to the linked verified pharmacy.
 - Open chat threads receive new messages live over Supabase Realtime (migration `0009`). If they do not, check the browser console for `chat realtime:` warnings.
+- Pings and orders update without a refresh (migrations `0011` and `0013`). If they do not, check the console for `live data:` warnings.
 - In the browser console, call an authenticated route with the API client:
 
 ```js
