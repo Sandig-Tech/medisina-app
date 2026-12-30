@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { DriverQueueTicket } from '../../store/medisinaStore';
+import { motion } from 'motion/react';
+import { enterMotion } from '../../lib/motion';
 
 type QueueFilter = 'all' | 'available' | 'active';
 
@@ -106,7 +108,7 @@ export const QueueTab: React.FC<QueueTabProps> = ({
         visibleTickets.map((ticket) => {
           const isPending = pendingTicketId === ticket.id;
           return (
-            <article
+            <motion.article {...enterMotion}
               key={ticket.id}
               className="flex flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-lg"
             >
@@ -223,7 +225,7 @@ export const QueueTab: React.FC<QueueTabProps> = ({
                   )}
                 </div>
               )}
-            </article>
+            </motion.article>
           );
         })
       )}

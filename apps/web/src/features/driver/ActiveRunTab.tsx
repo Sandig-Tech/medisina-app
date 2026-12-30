@@ -1,6 +1,8 @@
 import React from 'react';
 import type { DriverQueueTicket, ResetaOrder } from '../../store/medisinaStore';
 import { displayOrderNumber } from '../../store/mappers';
+import { motion } from 'motion/react';
+import { enterMotion } from '../../lib/motion';
 
 const DELIVERY_STEP_DETAILS = [
   'Go to the pickup botica and collect the order.',
@@ -97,7 +99,7 @@ export const ActiveRunTab: React.FC<ActiveRunTabProps> = ({
       )}
       <div className="grid grid-cols-4 gap-gutter-xs">
         {[1, 2, 3, 4].map((step) => (
-          <div
+          <motion.div {...enterMotion}
             key={step}
             className={`h-2 rounded-full transition-colors ${
               step <= activeOrder.deliveryStep
