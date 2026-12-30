@@ -220,15 +220,23 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
-  const refreshOrders = useCallback(async () => {
+  /**
+   * Refetches orders without a spinner. `quiet` is for background signals: it
+   * leaves the error banner alone, so a failed action stays visible.
+   */
+  const ordersRequestRef = useRef(0);
+  const loadOrders = useCallback(async (quiet: boolean) => {
     const viewer = viewerRef.current;
     if (!viewer) return;
+    const request = ++ordersRequestRef.current;
     try {
       const role = viewer.role;
       const { orders } = await api<{ orders: OrderRow[] }>('/orders');
+      // Drop a response overtaken by a newer one or by an account switch.
+      if (request !== ordersRequestRef.current || viewerRef.current?.id !== viewer.id) return;
       setState((prev) => ({
         ...prev,
-        error: null,
+        ...(quiet ? {} : { error: null }),
         resetaOrders: orders.map((order) => mappers.mapOrder(order, { includePin: role !== 'driver' })),
         ...(role === 'driver'
           ? {
@@ -243,9 +251,12 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           : {}),
       }));
     } catch (err) {
-      setState((prev) => ({ ...prev, error: messageOf(err) }));
+      if (quiet) console.warn('live data: could not reload orders', err);
+      else setState((prev) => ({ ...prev, error: messageOf(err) }));
     }
   }, []);
+  const refreshOrders = useCallback(() => loadOrders(false), [loadOrders]);
+  const reloadOrders = useCallback(() => loadOrders(true), [loadOrders]);
 
   // Stable identity: the PWAs list this in effect deps, and it sets state itself.
   const loadThread = useCallback(async (target: ThreadTarget) => {
@@ -303,7 +314,7 @@ export const MedisinaProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
-  useLiveData(profile, reloadPings);
+  useLiveData(profile, { pings: reloadPings, orders: reloadOrders });
 
   const value: MedisinaContextValue = {
     ...state,

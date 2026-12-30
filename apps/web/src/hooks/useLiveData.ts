@@ -5,49 +5,63 @@ import { supabase } from '../lib/supabase';
 /** Groups a burst of changes into one refetch. */
 const SETTLE_MS = 300;
 
+type Resource = 'pings' | 'orders';
+export type LiveReloaders = Record<Resource, () => Promise<void>>;
+
+function topicsFor(profile: Profile | null): string[] {
+  if (profile?.role === 'customer') return [`live:user:${profile.id}`];
+  if (profile?.role === 'pharmacist' && profile.pharmacy) return [`live:pharmacy:${profile.pharmacy.id}`];
+  if (profile?.role === 'driver') return [`live:user:${profile.id}`, 'live:drivers'];
+  return [];
+}
+
 /**
  * Listens for "something changed" signals for the signed-in viewer. Each
  * successful (re)subscribe also reloads, to cover anything missed.
  */
-export function useLiveData(profile: Profile | null, reloadPings: () => Promise<void>) {
-  const reload = useRef(reloadPings);
-  reload.current = reloadPings;
+export function useLiveData(profile: Profile | null, reloaders: LiveReloaders) {
+  const reload = useRef(reloaders);
+  reload.current = reloaders;
 
-  const topic =
-    profile?.role === 'customer'
-      ? `live:user:${profile.id}`
-      : profile?.role === 'pharmacist' && profile.pharmacy
-        ? `live:pharmacy:${profile.pharmacy.id}`
-        : null;
+  const topics = topicsFor(profile).join(' ');
+  const hasPings = profile?.role !== 'driver';
 
   useEffect(() => {
     const client = supabase;
-    if (!client || !topic) return;
+    if (!client || !topics) return;
     let cancelled = false;
-    let timer: number | undefined;
-    let channel: ReturnType<typeof client.channel> | undefined;
+    const timers: Partial<Record<Resource, number>> = {};
+    const channels: ReturnType<typeof client.channel>[] = [];
 
-    const schedule = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => void reload.current(), SETTLE_MS);
+    const schedule = (resource: Resource) => {
+      window.clearTimeout(timers[resource]);
+      timers[resource] = window.setTimeout(() => void reload.current[resource](), SETTLE_MS);
     };
 
     void (async () => {
       await client.realtime.setAuth();
       if (cancelled) return;
-      channel = client
-        .channel(topic, { config: { private: true } })
-        .on('broadcast', { event: 'changed' }, schedule)
-        .subscribe((status, error) => {
-          if (status === 'SUBSCRIBED') schedule();
-          else if (error) console.warn('live data:', status, error.message);
-        });
+      for (const topic of topics.split(' ')) {
+        channels.push(
+          client
+            .channel(topic, { config: { private: true } })
+            .on('broadcast', { event: 'changed' }, ({ payload }) => {
+              if (payload?.resource === 'pings' || payload?.resource === 'orders') schedule(payload.resource);
+            })
+            .subscribe((status, error) => {
+              if (status === 'SUBSCRIBED') {
+                schedule('orders');
+                if (hasPings) schedule('pings');
+              } else if (error) console.warn('live data:', topic, status, error.message);
+            })
+        );
+      }
     })();
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
-      if (channel) void client.removeChannel(channel);
+      Object.values(timers).forEach((timer) => window.clearTimeout(timer));
+      channels.forEach((channel) => void client.removeChannel(channel));
     };
-  }, [topic]);
+  }, [topics, hasPings]);
 }
